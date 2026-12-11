@@ -52,7 +52,9 @@ const estado = {
   perfil: null,
   esAdmin: false,
   maquinas: [],
-  registrosMes: [], // todos los registros del mes seleccionado (ya filtrados por máquina/turno)
+  mesCargado: null, // mes (YYYY-MM) que está actualmente en registrosDelMes
+  registrosDelMes: [], // TODOS los registros del mes cargado, tal como llegan de Firestore (sin filtrar)
+  registrosMes: [], // registrosDelMes ya filtrados en el navegador por máquina/turno/búsqueda
   visibles: POR_PAGINA, // cuántos de registrosMes se están mostrando (paginación en cliente)
   cargando: false,
   editandoId: null,
@@ -84,7 +86,7 @@ protegerPagina(async ({ user, perfil }) => {
   await cargarMes();
 
   const idVer = new URLSearchParams(window.location.search).get("ver");
-  if (idVer && estado.registrosMes.some((r) => r.id === idVer)) abrirDetalle(idVer);
+  if (idVer && estado.registrosDelMes.some((r) => r.id === idVer)) abrirDetalle(idVer);
 });
 
 btnSalir.addEventListener("click", () => cerrarSesion());
@@ -110,7 +112,18 @@ function rangoDelMes(mesISO) {
   return { inicio, fin };
 }
 
-btnFiltrar.addEventListener("click", () => cargarMes());
+// El botón "Aplicar filtros" solo vuelve a consultar Firestore si el mes
+// elegido es distinto del que ya está en memoria. Si el mes no cambió,
+// máquina/turno/búsqueda se resuelven enteramente en el navegador contra
+// estado.registrosDelMes, sin generar ninguna lectura nueva.
+btnFiltrar.addEventListener("click", () => {
+  const mesISO = filtroMes.value || mesActualISO();
+  if (mesISO !== estado.mesCargado) {
+    cargarMes();
+  } else {
+    aplicarFiltros();
+  }
+});
 
 btnLimpiarFiltros.addEventListener("click", () => {
   filtroMes.value = mesActualISO();
@@ -122,14 +135,10 @@ btnLimpiarFiltros.addEventListener("click", () => {
 });
 
 filtroBusqueda.addEventListener("input", () => {
-  estado.visibles = POR_PAGINA;
-  render();
+  aplicarFiltros();
 });
 
 async function cargarMes() {
-  const huboFiltroExtra = Boolean(filtroMaquina.value || filtroTurno.value || filtroBusqueda.value.trim());
-  btnLimpiarFiltros.classList.toggle("oculto", !huboFiltroExtra && filtroMes.value === mesActualISO());
-
   estado.visibles = POR_PAGINA;
   estado.cargando = true;
   tituloLista.textContent = "Cargando…";
@@ -140,37 +149,62 @@ async function cargarMes() {
     const mesISO = filtroMes.value || mesActualISO();
     const { inicio, fin } = rangoDelMes(mesISO);
 
-    let consulta = db.collection("liberaciones")
+    // Solo se filtra por rango de fecha en Firestore: máquina, turno y
+    // búsqueda se aplican después, en el navegador, sobre este mismo
+    // resultado (ver registrosFiltrados/aplicarFiltros). Así, cambiar
+    // máquina o turno nunca dispara una nueva consulta mientras el mes
+    // elegido sea el que ya está cargado.
+    const consulta = db.collection("liberaciones")
       .where("fecha", ">=", inicio)
-      .where("fecha", "<=", fin);
-    if (filtroMaquina.value) consulta = consulta.where("maquina", "==", filtroMaquina.value);
-    if (filtroTurno.value) consulta = consulta.where("turno", "==", Number(filtroTurno.value));
-    consulta = consulta.orderBy("fecha", "desc");
+      .where("fecha", "<=", fin)
+      .orderBy("fecha", "desc");
 
     const snap = await consulta.get();
-    estado.registrosMes = snap.docs
+    estado.mesCargado = mesISO;
+    estado.registrosDelMes = snap.docs
       .map((d) => ({ id: d.id, ...d.data() }))
       .sort((a, b) => (b.timestamp?.toMillis?.() || 0) - (a.timestamp?.toMillis?.() || 0));
 
-    render();
+    aplicarFiltros();
   } catch (error) {
     console.error("Error al cargar el historial:", error);
     mostrarToast(`No se pudieron cargar las liberaciones. ${error.message || ""}`, "error");
-    estado.registrosMes = [];
-    render();
+    estado.mesCargado = filtroMes.value || mesActualISO();
+    estado.registrosDelMes = [];
+    aplicarFiltros();
   } finally {
     estado.cargando = false;
   }
 }
 
+// Aplica máquina/turno/búsqueda sobre estado.registrosDelMes (ya en memoria,
+// sin volver a tocar Firestore) y repinta. Es lo que corren el botón
+// "Aplicar filtros" (cuando el mes no cambió), la búsqueda en vivo y
+// cualquier edición/eliminación que deba refrescar la vista filtrada.
+function aplicarFiltros() {
+  const huboFiltroExtra = Boolean(filtroMaquina.value || filtroTurno.value || filtroBusqueda.value.trim());
+  btnLimpiarFiltros.classList.toggle("oculto", !huboFiltroExtra && filtroMes.value === mesActualISO());
+
+  estado.registrosMes = registrosFiltrados();
+  estado.visibles = POR_PAGINA;
+  render();
+}
+
 function registrosFiltrados() {
+  const maquina = filtroMaquina.value;
+  const turno = filtroTurno.value;
   const termino = filtroBusqueda.value.trim().toLowerCase();
-  if (!termino) return estado.registrosMes;
-  return estado.registrosMes.filter((r) =>
-    String(r.ordenNo || "").toLowerCase().includes(termino) ||
-    String(r.cliente || "").toLowerCase().includes(termino) ||
-    String(r.inspectorNombre || "").toLowerCase().includes(termino)
-  );
+
+  return estado.registrosDelMes.filter((r) => {
+    if (maquina && r.maquina !== maquina) return false;
+    if (turno && String(r.turno) !== turno) return false;
+    if (!termino) return true;
+    return (
+      String(r.ordenNo || "").toLowerCase().includes(termino) ||
+      String(r.cliente || "").toLowerCase().includes(termino) ||
+      String(r.inspectorNombre || "").toLowerCase().includes(termino)
+    );
+  });
 }
 
 btnCargarMas.addEventListener("click", () => {
@@ -184,7 +218,9 @@ btnCargarMas.addEventListener("click", () => {
    --------------------------------------------------------- */
 
 function render() {
-  const filtrados = registrosFiltrados();
+  // estado.registrosMes ya viene filtrado por máquina/turno/búsqueda
+  // (ver aplicarFiltros); render() solo pagina y pinta.
+  const filtrados = estado.registrosMes;
   tituloLista.textContent = `${filtrados.length} liberación${filtrados.length === 1 ? "" : "es"} este mes`;
 
   if (filtrados.length === 0) {
@@ -282,7 +318,7 @@ function fichaHtml(etiqueta, valor) {
 }
 
 function abrirDetalle(id) {
-  const registro = estado.registrosMes.find((r) => r.id === id);
+  const registro = estado.registrosDelMes.find((r) => r.id === id);
   if (!registro) return;
   estado.detalleId = id;
 
@@ -389,7 +425,7 @@ function editandoTodoEnSi() {
 }
 
 function abrirModalEditar(id) {
-  const registro = estado.registrosMes.find((r) => r.id === id);
+  const registro = estado.registrosDelMes.find((r) => r.id === id);
   if (!registro) return;
   if (!puedeEditar(registro)) {
     mostrarToast("Solo puedes corregir tus propios registros.", "error");
@@ -448,10 +484,13 @@ btnGuardarEdicion.addEventListener("click", async () => {
 
     // Refleja el cambio en memoria sin recargar toda la lista, para no
     // perder la posición de paginación en la que estaba el inspector.
-    const registro = estado.registrosMes.find((r) => r.id === estado.editandoId);
+    const registro = estado.registrosDelMes.find((r) => r.id === estado.editandoId);
     if (registro) {
       Object.assign(registro, cambios, { editadoEn: { toDate: () => new Date() } });
     }
+    // Recalcula la vista filtrada (máquina/turno/búsqueda) sin tocar
+    // Firestore ni reiniciar la paginación en la que estaba el inspector.
+    estado.registrosMes = registrosFiltrados();
     render();
     if (estado.detalleId === estado.editandoId) abrirDetalle(estado.editandoId);
 
@@ -472,7 +511,7 @@ btnGuardarEdicion.addEventListener("click", async () => {
 
 async function eliminarRegistro(id) {
   if (!estado.esAdmin) return;
-  const registro = estado.registrosMes.find((r) => r.id === id);
+  const registro = estado.registrosDelMes.find((r) => r.id === id);
   if (!registro) return;
 
   const confirmado = confirm(
@@ -501,7 +540,8 @@ async function eliminarRegistro(id) {
       console.warn("Sin permiso para registrosEliminados; se borra sin dejar copia.", errorLote);
       await referencia.delete();
     }
-    estado.registrosMes = estado.registrosMes.filter((r) => r.id !== id);
+    estado.registrosDelMes = estado.registrosDelMes.filter((r) => r.id !== id);
+    estado.registrosMes = registrosFiltrados();
     if (estado.detalleId === id) cerrarDetalle();
     render();
     mostrarToast("Registro eliminado.", "exito");
