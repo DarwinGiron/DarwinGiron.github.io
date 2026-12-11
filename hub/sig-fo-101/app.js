@@ -7,7 +7,7 @@
 import { db, FieldValue } from "./firebase-config.js";
 import { protegerPagina, cerrarSesion, esAdministrador } from "./auth.js";
 import { turnoPorHora, fechaHoyISO } from "./config.js";
-import { obtenerConfig } from "./datos.js";
+import { obtenerConfig, obtenerCatalogoClientes, agregarClienteAlCatalogo } from "./datos.js";
 import { mostrarToast, vibrar, iniciales, escaparHtml } from "./utils.js";
 
 const CLAVE_ULTIMA_MAQUINA = "sfo101_ultima_maquina";
@@ -149,21 +149,24 @@ async function cargarClientesConocidos() {
   if (!navigator.onLine) return;
 
   try {
-    const snap = await db
-      .collection("liberaciones")
-      .orderBy("timestamp", "desc")
-      .limit(200)
-      .get();
-    const nombres = new Set(leerCacheClientes());
-    snap.forEach((doc) => {
-      const cliente = doc.data().cliente;
-      if (cliente) nombres.add(cliente);
-    });
+    // 1 sola lectura (el documento del catálogo), ya no 200 liberaciones
+    // completas. Se junta con la caché local porque, si el dispositivo
+    // guardó una liberación offline, ese nombre puede estar en la caché
+    // antes de que el catálogo en Firestore se haya actualizado.
+    const nombres = new Set([...leerCacheClientes(), ...(await obtenerCatalogoClientes())]);
     localStorage.setItem(CLAVE_CLIENTES_CACHE, JSON.stringify([...nombres].slice(-200)));
     renderListaClientes([...nombres]);
   } catch (error) {
     console.warn("No se pudo cargar el catálogo de clientes desde Firestore:", error);
   }
+}
+
+/** No crítico para el flujo de guardado: si falla, solo se pierde la mejora del autocompletar. */
+function agregarClienteAlCatalogoSilencioso(cliente) {
+  if (!cliente) return;
+  agregarClienteAlCatalogo(cliente).catch((error) => {
+    console.warn("No se pudo actualizar el catálogo de clientes:", error);
+  });
 }
 
 /* ---------------------------------------------------------
@@ -272,6 +275,7 @@ async function sincronizarPendientes() {
         ...datos,
         timestamp: FieldValue.serverTimestamp(),
       });
+      agregarClienteAlCatalogoSilencioso(datos.cliente);
     } catch (error) {
       console.error("No se pudo sincronizar un registro pendiente:", error);
       restantes.push(registro);
@@ -354,6 +358,9 @@ btnLiberar.addEventListener("click", async () => {
         ...registro,
         timestamp: FieldValue.serverTimestamp(),
       });
+      // Si quedó en la cola offline, el catálogo se actualiza al sincronizar
+      // (sincronizarPendientes), no aquí.
+      agregarClienteAlCatalogoSilencioso(cliente);
     } else {
       const cola = leerCola();
       cola.push({ ...registro, idLocal: `local_${Date.now()}` });

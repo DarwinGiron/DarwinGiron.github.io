@@ -12,6 +12,14 @@ import { MAQUINAS_SEMILLA, PREGUNTAS_SEMILLA } from "./config.js";
 
 const REF_CONFIG = () => db.collection("sigfo101Config").doc("general");
 
+// Catálogo de clientes conocidos para el autocompletar de "Cliente" en
+// index.html. Antes se armaba leyendo las 200 liberaciones más recientes
+// completas (200 documentos por cada apertura de la pantalla, solo para
+// sacarles el nombre del cliente). Ahora es UN documento que se mantiene al
+// día con arrayUnion en cada liberación nueva (ver app.js), así que leerlo
+// cuesta 1 documento en vez de 200.
+const REF_CATALOGO_CLIENTES = () => db.collection("catalogosSigfo101").doc("clientes");
+
 /**
  * Obtiene la configuración vigente (máquinas + preguntas). Si el documento
  * todavía no existe (primera vez que se usa la app), devuelve la semilla
@@ -42,6 +50,34 @@ export async function guardarConfig({ maquinas, preguntas }, uid) {
       preguntas,
       actualizadoEn: FieldValue.serverTimestamp(),
       actualizadoPor: uid,
+    },
+    { merge: true }
+  );
+}
+
+/**
+ * Lee el catálogo de clientes conocidos (1 sola lectura). Si el documento
+ * todavía no existe (primera liberación de la historia), devuelve un
+ * arreglo vacío sin lanzar error.
+ */
+export async function obtenerCatalogoClientes() {
+  const snap = await REF_CATALOGO_CLIENTES().get();
+  if (!snap.exists) return [];
+  const datos = snap.data();
+  return Array.isArray(datos.nombres) ? datos.nombres : [];
+}
+
+/**
+ * Agrega un nombre de cliente al catálogo compartido, sin pisar los que ya
+ * había (arrayUnion descarta duplicados exactos por sí solo). set con merge
+ * crea el documento la primera vez y lo actualiza las siguientes.
+ */
+export async function agregarClienteAlCatalogo(nombre) {
+  if (!nombre) return;
+  await REF_CATALOGO_CLIENTES().set(
+    {
+      nombres: FieldValue.arrayUnion(nombre),
+      actualizadoEn: FieldValue.serverTimestamp(),
     },
     { merge: true }
   );

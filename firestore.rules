@@ -12,7 +12,7 @@ rules_version = '2';
 //      inspecciones (SIG-FO-115), hisopados, hisopadoConfig,
 //      supervisores_hisopado, areas_maquina_hisopado, hisopadoContadores, registrosVidrio (SIG-FO-111),
 //      sigfo111Config, registrosTarimas + tarimasDia + resumenes (SIG-FO-118), lecturas, liberaciones
-//      (SIG-FO-101), sigfo101Config, verificaciones_transporte,
+//      (SIG-FO-101), sigfo101Config, catalogosSigfo101, verificaciones_transporte,
 //      proveedores_transporte, horarios_personal, horarios_turnos, horarios_config,
 //      horarios_feriados, horarios_solicitudes, horarios_historial (app de Horarios, hub/horarios).
 // Un proyecto de Firebase publica un ÚNICO archivo de reglas para TODA la
@@ -451,6 +451,27 @@ service cloud.firestore {
     match /sigfo101Config/{docId} {
       allow read: if esUsuarioActivo();
       allow write: if esGestor();
+    }
+
+    // ---- catalogosSigfo101 (nombres de clientes para el autocompletar) ---
+    // Un documento fijo ("clientes") que se mantiene al día con arrayUnion
+    // cada vez que se guarda una liberación nueva (app.js), en vez de leer
+    // las últimas 200 liberaciones completas solo para sacarles el campo
+    // "cliente" (eso eran 200 documentos por apertura de la pantalla; ahora
+    // es 1). Cualquier usuario activo puede agregar un nombre, pero solo
+    // puede tocar "nombres" y "actualizadoEn" — nunca otro campo, ni
+    // reemplazar el documento por cualquier cosa.
+    match /catalogosSigfo101/{catalogoId} {
+      allow read: if esUsuarioActivo();
+
+      allow create: if esUsuarioActivo()
+        && catalogoId == "clientes"
+        && request.resource.data.keys().hasOnly(['nombres', 'actualizadoEn']);
+
+      allow update: if esUsuarioActivo()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nombres', 'actualizadoEn']);
+
+      allow delete: if esGestor();
     }
 
     // ---- verificaciones_transporte (Verificación de Transporte) ------
