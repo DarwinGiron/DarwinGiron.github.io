@@ -131,17 +131,23 @@ function crearAutocompletarConCreacion({ inputEl, listaEl, coleccion, uidUsuario
 
   // Antes esto era un onSnapshot (escucha en vivo): cada vez que un inspector
   // abría el formulario descargaba el catálogo completo y seguía escuchándolo.
-  // Un catálogo casi no cambia, así que se lee una vez y se guarda unos
-  // minutos en sessionStorage; las páginas siguientes lo reutilizan.
+  // Un catálogo casi no cambia, así que se lee una vez y se guarda en caché;
+  // las páginas siguientes lo reutilizan.
+  // Se usa localStorage (no sessionStorage) con 24 horas de vigencia: un
+  // catálogo de zonas/procesos casi no cambia, así que no hace falta
+  // refrescarlo tan seguido, y a diferencia de sessionStorage, localStorage
+  // sobrevive a cerrar la pestaña/app — clave en celular, donde cada
+  // inspector abre la app "de cero" varias veces al día y sessionStorage se
+  // borra cada vez (por eso antes casi nunca seguía viva con solo 10 min).
   const claveCache = "catalogo_" + coleccion.path;
-  const VIGENCIA_MS = 10 * 60 * 1000;
+  const VIGENCIA_MS = 24 * 60 * 60 * 1000;
 
   function guardarCache() {
-    try { sessionStorage.setItem(claveCache, JSON.stringify({ t: Date.now(), opciones })); } catch (_) { /* sin almacenamiento */ }
+    try { localStorage.setItem(claveCache, JSON.stringify({ t: Date.now(), opciones })); } catch (_) { /* sin almacenamiento */ }
   }
   (async function cargarOpciones() {
     try {
-      const guardado = JSON.parse(sessionStorage.getItem(claveCache) || "null");
+      const guardado = JSON.parse(localStorage.getItem(claveCache) || "null");
       if (guardado && Date.now() - guardado.t < VIGENCIA_MS) { opciones = guardado.opciones; return; }
     } catch (_) { /* cache ilegible: se vuelve a leer */ }
     let snap;
