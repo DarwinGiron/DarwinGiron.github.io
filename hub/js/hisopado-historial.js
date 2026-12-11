@@ -51,6 +51,38 @@ const zonaMensaje = document.getElementById("zona-mensaje");
 const zonaTabla = document.getElementById("zona-tabla");
 const tablaResultados = document.getElementById("tabla-resultados");
 
+// ---------------------------------------------------------------------------
+// Caché del año en sessionStorage (ver medidor-lecturas.js: 83% de las
+// consultas de esta pantalla traen 100+ documentos). `estado.anios` ya evita
+// releer un año que sigue abierto en memoria, pero esa caché se pierde al
+// recargar la página; esto la hace sobrevivir unos minutos, para cuando se
+// reabre la misma pantalla con el mismo año poco después.
+// ---------------------------------------------------------------------------
+const CACHE_PREFIJO_HISOPADO = "hisopado_anio_";
+const VIGENCIA_CACHE_HISOPADO_MS = 4 * 60 * 1000;
+
+function leerCacheAnioHisopado(anio) {
+  try {
+    const guardado = JSON.parse(sessionStorage.getItem(CACHE_PREFIJO_HISOPADO + anio) || "null");
+    if (guardado && Date.now() - guardado.t < VIGENCIA_CACHE_HISOPADO_MS) return guardado.registros;
+  } catch (_) { /* cache ilegible: se vuelve a leer de Firestore */ }
+  return null;
+}
+
+function guardarCacheAnioHisopado(anio, registros) {
+  try {
+    sessionStorage.setItem(CACHE_PREFIJO_HISOPADO + anio, JSON.stringify({ t: Date.now(), registros }));
+  } catch (_) { /* sin almacenamiento o cupo lleno: se sigue sin caché */ }
+}
+
+/** Se llama al eliminar o corregir un hisopado desde esta pantalla, para que
+ * el año afectado no quede mostrando datos desactualizados. */
+function limpiarCacheAnioHisopado(anio) {
+  try {
+    sessionStorage.removeItem(CACHE_PREFIJO_HISOPADO + anio);
+  } catch (_) { /* sin almacenamiento: nada que limpiar */ }
+}
+
 const estado = {
   registros: [],
   puedeEliminar: false,
@@ -110,11 +142,18 @@ async function cargarTabla() {
     }
     // Solo se consulta el año elegido, y una sola vez por año mientras la
     // pantalla siga abierta: volver a un año ya visto no vuelve a leer nada.
+    // Antes de pedirlo a Firestore, se revisa el sessionStorage: si hay una
+    // entrada reciente de este año (de una apertura anterior de esta misma
+    // pestaña), se usa para poblar también la caché en memoria.
     if (!estado.anios.has(estado.anio)) {
-      estado.anios.set(
-        estado.anio,
-        await listarHisopados({ desde: `${estado.anio}-01-01`, hasta: `${estado.anio}-12-31`, max: 3000 })
-      );
+      const cacheado = leerCacheAnioHisopado(estado.anio);
+      if (cacheado) {
+        estado.anios.set(estado.anio, cacheado);
+      } else {
+        const registros = await listarHisopados({ desde: `${estado.anio}-01-01`, hasta: `${estado.anio}-12-31`, max: 3000 });
+        estado.anios.set(estado.anio, registros);
+        guardarCacheAnioHisopado(estado.anio, registros);
+      }
     }
     const registros = estado.anios.get(estado.anio);
     pintarTablaMuestreo(tablaResultados, { zonas: estado.zonas, registros, anio: estado.anio, encabezado: estado.encabezado });
@@ -468,6 +507,7 @@ lista.addEventListener("click", async (evento) => {
     await eliminarHisopado(id);
     estado.registros = estado.registros.filter((r) => r.id !== id);
     estado.tablaDesactualizada = true;
+    limpiarCacheAnioHisopado(estado.anio);
     renderizar();
     mostrarToast("Registro eliminado.", "exito");
   } catch (error) {
@@ -585,6 +625,8 @@ async function guardarEdicion(registro, valores, zonas) {
     falla("El resultado queda fuera del límite: anota qué acciones inmediatas se realizaron.");
   }
 
+  const anioAnterior = String(registro.fecha || "").slice(0, 4);
+
   try {
     const { cambios, campos } = await corregirHisopado(
       registro,
@@ -619,6 +661,11 @@ async function guardarEdicion(registro, valores, zonas) {
     });
     if (!cumpleFiltros(registro)) estado.registros = estado.registros.filter((r) => r.id !== registro.id);
     estado.tablaDesactualizada = true; // la tabla guardada en memoria ya no refleja este cambio
+    limpiarCacheAnioHisopado(estado.anio);
+    // La fecha pudo cambiar de año: el caché del año anterior también queda obsoleto.
+    if (anioAnterior && anioAnterior !== String(valores.fecha).slice(0, 4)) {
+      limpiarCacheAnioHisopado(anioAnterior);
+    }
     renderizar();
     mostrarToast(`Registro corregido (${cambios.map((c) => c.campo.toLowerCase()).join(", ")}).`, "exito");
   } catch (error) {
@@ -661,6 +708,12 @@ document.getElementById("btn-numerar")?.addEventListener("click", async (evento)
     boton.textContent = "Guardando…";
     await guardarCodigosHisopados(asignaciones, contadores);
     estado.anios.clear();
+    // Toca registros de varios años a la vez: se limpia toda la caché de años en sessionStorage.
+    try {
+      Object.keys(sessionStorage)
+        .filter((k) => k.startsWith(CACHE_PREFIJO_HISOPADO))
+        .forEach((k) => sessionStorage.removeItem(k));
+    } catch (_) { /* sin almacenamiento: nada que limpiar */ }
     mostrarToast(`Listo: ${asignaciones.length} registros numerados.`, "exito");
     if (vistaActual() === "tarjetas") cargarTarjetas();
     else cargarTabla();

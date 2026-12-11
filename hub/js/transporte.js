@@ -520,6 +520,7 @@ function inicializarFormulario() {
           editadoPor: usuarioActual.uid,
           editadoEn: serverTimestamp(),
         });
+        limpiarCacheTransporte();
         mostrarToast("Verificación de transporte actualizada.", "exito");
         setTimeout(() => { window.location.href = `/hub/verificacion-transporte/historial.html?ver=${editandoId}`; }, 1000);
       } else {
@@ -529,6 +530,7 @@ function inicializarFormulario() {
           inspectorNombre: perfilActual.nombre || usuarioActual.email,
           fechaCreacion: serverTimestamp(),
         });
+        limpiarCacheTransporte();
         mostrarToast("Verificación de transporte guardada exitosamente.", "exito");
         setTimeout(() => { window.location.href = "/hub/verificacion-transporte/historial.html"; }, 1000);
       }
@@ -559,6 +561,47 @@ const estadoLista = {
   registrosMes: [],
   visibles: POR_PAGINA_TRANSPORTE,
 };
+
+// ---------------------------------------------------------------------------
+// Caché del rango de fechas en sessionStorage (ver medidor-lecturas.js:
+// esta pantalla fue de las más leídas, 73% de sus consultas con 100+
+// documentos). El filtro de estado y la búsqueda de texto YA se resuelven
+// en el navegador (registrosFiltradosTransporte); lo único que de verdad
+// vuelve a tocar Firestore es cambiar el rango de fechas, así que se cachea
+// por rango exacto (desde+hasta) con una vigencia corta: esta pantalla sí
+// puede cambiar varias veces al día, a diferencia de un catálogo.
+// ---------------------------------------------------------------------------
+const CACHE_PREFIJO_TRANSPORTE = "transporte_hist_";
+const VIGENCIA_CACHE_TRANSPORTE_MS = 4 * 60 * 1000;
+
+function claveCacheTransporte(desde, hasta) {
+  return `${CACHE_PREFIJO_TRANSPORTE}${desde}_${hasta}`;
+}
+
+function leerCacheTransporte(desde, hasta) {
+  try {
+    const guardado = JSON.parse(sessionStorage.getItem(claveCacheTransporte(desde, hasta)) || "null");
+    if (guardado && Date.now() - guardado.t < VIGENCIA_CACHE_TRANSPORTE_MS) return guardado.registros;
+  } catch (_) { /* cache ilegible: se vuelve a leer de Firestore */ }
+  return null;
+}
+
+function guardarCacheTransporte(desde, hasta, registros) {
+  try {
+    sessionStorage.setItem(claveCacheTransporte(desde, hasta), JSON.stringify({ t: Date.now(), registros }));
+  } catch (_) { /* sin almacenamiento o cupo lleno: se sigue sin caché */ }
+}
+
+/** Se llama al guardar, editar o eliminar una verificación desde esta pantalla
+ * (o desde el formulario de captura/edición, que vive en index.html con el
+ * mismo módulo), para que ningún rango quede mostrando datos desactualizados. */
+function limpiarCacheTransporte() {
+  try {
+    Object.keys(sessionStorage)
+      .filter((k) => k.startsWith(CACHE_PREFIJO_TRANSPORTE))
+      .forEach((k) => sessionStorage.removeItem(k));
+  } catch (_) { /* sin almacenamiento: nada que limpiar */ }
+}
 
 function fechaHoyISOTransporte() {
   const d = new Date();
@@ -663,6 +706,15 @@ async function cargarListaTransporte() {
     const desde = filtroFechaDesde?.value || primerDiaMesISOTransporte();
     const hasta = filtroFechaHasta?.value || fechaHoyISOTransporte();
 
+    // Reabrir esta pantalla (o recargarla) con el MISMO rango poco después
+    // no vuelve a leer Firestore: se sirve del sessionStorage.
+    const cacheado = leerCacheTransporte(desde, hasta);
+    if (cacheado) {
+      estadoLista.registrosMes = cacheado;
+      renderListaTransporte();
+      return;
+    }
+
     // Se filtra por "fechaCreacion" (Timestamp puesto por el servidor,
     // SIEMPRE presente y correcto) en vez de por "fecha" (texto que arma el
     // cliente con la hora local del dispositivo): un registro guardado
@@ -680,6 +732,7 @@ async function cargarListaTransporte() {
     const snap = await getDocs(q);
 
     estadoLista.registrosMes = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    guardarCacheTransporte(desde, hasta, estadoLista.registrosMes);
 
     renderListaTransporte();
   } catch (err) {
@@ -926,6 +979,7 @@ async function eliminarVerificacion(docId, data) {
 
   try {
     await eliminarConRegistro(COLEC_REGISTROS, docId, "Verificación de transporte");
+    limpiarCacheTransporte();
     mostrarToast("Registro de liberación eliminado.", "exito");
     vistaDetalle.classList.add("oculto");
     vistaLista.classList.remove("oculto");
