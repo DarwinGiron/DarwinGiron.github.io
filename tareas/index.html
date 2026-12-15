@@ -24,6 +24,7 @@ import { getFirestore, collection, doc, setDoc, addDoc, updateDoc, deleteDoc, qu
 import { medir } from "/js/medidor-modular.js";
 const { getDoc, onSnapshot } = medir(firestoreSdk);
 import { mostrarToast, iniciales } from "/hub/js/utils.js";
+import { crearVentanaFlotante } from "./ventana-flotante.js";
 
 /* ============================================================
    CONFIGURACIÓN: el mismo proyecto de Firebase del hub SGI
@@ -174,6 +175,32 @@ function estadoDe(it) {
 const nameOf = uid => (S.users[uid] && S.users[uid].name) || (S.me && uid === S.me.uid ? S.me.name : "Sin nombre");
 const canEditSeries = s => isAdmin() || s.createdBy === S.me.uid;
 const tituloDe = it => (it.occ && it.occ.titleOverride) || it.s.title;
+
+/* ---------- ventana flotante "Enfócate" (ventana-flotante.js) ----------
+   Muestra SOLO las tareas propias (aunque el admin esté viendo a otra persona):
+   las pendientes de hoy y las atrasadas de los últimos DIAS_ATRASO días,
+   agrupadas por tarea (el día más reciente de cada una). */
+function misPendientes() {
+  if (!S.me) return null;
+  const uid = S.me.uid, t = today();
+  const mias = Object.values(S.series).filter(s => s.active !== false && s.assigneeUid === uid);
+  const del = d => mias.filter(s => occursOn(s, d))
+    .map(s => ({ s, date: d, key: occKey(s.id, d), occ: S.occ[occKey(s.id, d)] || null }))
+    .filter(it => !(it.occ && (it.occ.done || it.occ.skipped || it.occ.closed)));
+  const hoy = del(t).sort((a, b) => tituloDe(a).localeCompare(tituloDe(b)));
+  const grupos = new Map();
+  for (let i = 1; i <= DIAS_ATRASO; i++) del(addDays(t, -i)).forEach(it => {
+    const g = grupos.get(it.s.id);
+    if (g) g.dias++; else grupos.set(it.s.id, { it, dias: 1 }); // el primero que aparece es el más reciente
+  });
+  return { hoy, atrasadas: [...grupos.values()] };
+}
+const flotante = crearVentanaFlotante({
+  obtenerPendientes: misPendientes,
+  marcarHecha: it => marcar(it, true),
+  tituloDe,
+  alCambiar: () => render()
+});
 
 /* ---------- escritura ---------- */
 async function saveOcc(it, patch) {
@@ -657,6 +684,7 @@ function render() {
   asegurarOcc(); // si la vista va más atrás de lo que se escucha, se amplía
   clearTimeout(renderTimer); renderPending = false;
   if (S.detalle) S.detalle.refrescar();
+  flotante.refrescar();
   const keepScroll = window.scrollY;
   // se recuerda qué control tenía el foco (por id o, si no tiene, por su posición) para devolvérselo al redibujar
   const FOCUSABLE = "input,button,select,textarea";
@@ -672,6 +700,11 @@ function render() {
       h("a", { href: "/hub/", class: "app-header__logo", title: "Volver al hub", "aria-label": "Volver al hub" }, "✓"),
       h("div", { class: "app-header__titulos" }, h("div", { class: "titulo" }, "Hola" + (primerNombre ? ", " + primerNombre : "")), h("div", { class: "subtitulo" }, "Control de tareas · " + rol))),
     h("div", { class: "app-header__acciones" },
+      flotante.soportada ? h("button", { class: "btn btn-texto btn-sm", type: "button",
+        title: flotante.abierta() ? "Cerrar la ventana flotante" : "Abrir una ventanita encima de todas las ventanas con la tarea en la que toca enfocarte",
+        "aria-pressed": flotante.abierta() ? "true" : "false",
+        onclick: () => flotante.alternar().catch(e => { console.error(e); toast("No se pudo abrir la ventana flotante.", "error"); }) },
+        flotante.abierta() ? "✕ Flotante" : "⧉ Flotante") : null,
       h("span", { class: "avatar avatar--claro avatar--sm", "aria-hidden": "true" }, iniciales(S.me.name || S.me.email || "?")),
       h("button", { class: "btn btn-texto btn-sm", type: "button", title: "Cierra la sesión aquí y en el hub", onclick: () => signOut(auth) }, "Salir")));
 
@@ -813,7 +846,7 @@ function boot() {
   app = initializeApp(firebaseConfig); auth = getAuth(app); db = getFirestore(app);
   onAuthStateChanged(auth, async user => {
     stopListeners();
-    if (!user) { S.me = null; S.users = {}; S.series = {}; S.occ = {}; loginView(); return; }
+    if (!user) { flotante.cerrar(); S.me = null; S.users = {}; S.series = {}; S.occ = {}; loginView(); return; }
     try {
       const perfil = await perfilDe(user);
       // Sin perfil en Tareas ni en el hub: se avisa SIN cerrar la sesión (es la misma del hub).
