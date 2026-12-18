@@ -14,6 +14,8 @@
                o lastBusinessDay: true (último día hábil, lunes a viernes)
      months    interval: cada N meses, el mismo día de startDate
      yearly    cada año, el mismo día y mes de startDate
+   weekendToFriday: true (en monthly con dayOfMonth, months y yearly): si la
+               fecha cae en sábado o domingo, la tarea pasa al viernes anterior.
    Nota: el "día hábil" solo descarta sábado y domingo; no conoce feriados.
    ============================================================ */
 (function (root) {
@@ -28,8 +30,26 @@
     return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
   }
 
+  function addDays(d, n) {
+    var p = d.split("-").map(Number), x = new Date(p[0], p[1] - 1, p[2] + n);
+    return x.getFullYear() + "-" + pad2(x.getMonth() + 1) + "-" + pad2(x.getDate());
+  }
+
   /* ¿La serie s ocurre en la fecha d ("AAAA-MM-DD")? */
   function occursOn(s, d) {
+    var r = (s && s.rule) || {};
+    if (r.weekendToFriday && !r.lastBusinessDay && (r.type === "monthly" || r.type === "months" || r.type === "yearly")) {
+      if (!s.startDate || d < s.startDate || (s.endDate && d > s.endDate)) return false;
+      var p = d.split("-").map(Number), dow = new Date(p[0], p[1] - 1, p[2]).getDay();
+      if (dow === 0 || dow === 6) return false;
+      if (dow === 5) return baseOn(s, d) || baseOn(s, addDays(d, 1)) || baseOn(s, addDays(d, 2));
+      return baseOn(s, d);
+    }
+    return baseOn(s, d);
+  }
+
+  /* Regla sin el corrimiento de fin de semana. */
+  function baseOn(s, d) {
     if (!s || !s.startDate || d < s.startDate) return false;
     if (s.endDate && d > s.endDate) return false;
     var p = d.split("-").map(Number), y = p[0], m = p[1], dd = p[2];

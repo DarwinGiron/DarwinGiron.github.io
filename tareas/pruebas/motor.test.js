@@ -131,5 +131,33 @@ prueba("entradas inválidas no rompen", () => {
   assert.strictEqual(occursOn({ startDate: "2026-01-01", rule: { type: "otra" } }, "2026-11-17"), false);
 });
 
+prueba("mensual con corrimiento: sábado o domingo pasa al viernes anterior", () => {
+  const s = S({ type: "monthly", dayOfMonth: 13, weekendToFriday: true }, "2027-01-01");
+  assert.deepStrictEqual(dias(s, 2027, 1), [13]);   // miércoles: no se mueve
+  assert.deepStrictEqual(dias(s, 2027, 2), [12]);   // 13 feb 2027 es sábado
+  assert.deepStrictEqual(dias(s, 2027, 6), [11]);   // 13 jun 2027 es domingo
+});
+
+prueba("mensual con corrimiento: el día 1 en sábado pasa al mes anterior", () => {
+  const s = S({ type: "monthly", dayOfMonth: 1, weekendToFriday: true }, "2027-01-01");
+  assert.strictEqual(occursOn(s, "2027-05-01"), false); // sábado
+  assert.strictEqual(occursOn(s, "2027-04-30"), true);  // viernes anterior
+});
+
+prueba("cada 3 meses y anual con corrimiento", () => {
+  const t = S({ type: "months", interval: 3, weekendToFriday: true }, "2027-01-08");
+  assert.deepStrictEqual(dias(t, 2027, 4), [8]);    // jueves
+  assert.deepStrictEqual(dias(t, 2027, 5), []);
+  const a = S({ type: "yearly", weekendToFriday: true }, "2027-05-17");
+  assert.strictEqual(occursOn(a, "2027-05-17"), true);
+  assert.strictEqual(occursOn(a, "2031-05-16"), true);  // 17 may 2031 es sábado
+  assert.strictEqual(occursOn(a, "2031-05-17"), false);
+});
+
+prueba("sin corrimiento sigue cayendo en fin de semana", () => {
+  const s = S({ type: "monthly", dayOfMonth: 13 }, "2027-01-01");
+  assert.deepStrictEqual(dias(s, 2027, 2), [13]);
+});
+
 console.log("\n" + ok + " pruebas correctas, " + fallos + " con falla");
 if (fallos) process.exitCode = 1;

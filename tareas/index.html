@@ -25,6 +25,7 @@ import { medir } from "/js/medidor-modular.js";
 const { getDoc, onSnapshot } = medir(firestoreSdk);
 import { mostrarToast, iniciales } from "/hub/js/utils.js";
 import { crearVentanaFlotante } from "./ventana-flotante.js";
+import { ACTIVIDADES_FSSC, ORIGEN_FSSC } from "./actividades-fssc.js";
 
 /* ============================================================
    CONFIGURACIÓN: el mismo proyecto de Firebase del hub SGI
@@ -64,6 +65,10 @@ const { occursOn } = window.Motor;
 /* Una sola forma de describir la repetición, corta, en todas las pantallas. */
 function describeRule(s) {
   const r = s.rule || { type: "once" };
+  const base = describeRuleBase(r);
+  return r.weekendToFriday && !r.lastBusinessDay && ["monthly", "months", "yearly"].indexOf(r.type) >= 0 ? base + " (en fin de semana, el viernes antes)" : base;
+}
+function describeRuleBase(r) {
   switch (r.type) {
     case "once": return "Una vez";
     case "daily": return "Todos los días";
@@ -423,6 +428,8 @@ function seriesForm(s, date, scope) {
     const lbd = h("input", { type: "checkbox", id: "f-l", checked: !!r.lastBusinessDay });
     const monthly = h("div", null, campo("Día del mes", dom, "f-d"),
       h("label", { class: "check-linea", style: "display:flex;align-items:center;gap:10px;min-height:44px;margin:-8px 0 16px;font-weight:600" }, lbd, "Mejor el último día hábil del mes"));
+    const w2f = h("input", { type: "checkbox", id: "f-w", checked: !!r.weekendToFriday });
+    const finde = h("label", { class: "check-linea", style: "display:flex;align-items:center;gap:10px;min-height:44px;margin:-8px 0 16px;font-weight:600" }, w2f, "Si cae en sábado o domingo, pasarla al viernes anterior");
     const interval = h("select", { id: "f-i" }, [2, 3, 4, 6].map(n => h("option", { value: n, selected: (r.interval || 3) === n }, "Cada " + n + " meses")));
     const months = campo("Frecuencia", interval, "f-i", "El mismo día del mes que la fecha de inicio.");
 
@@ -437,6 +444,7 @@ function seriesForm(s, date, scope) {
       const t = type.value;
       weekly.hidden = t !== "weekly"; monthly.hidden = t !== "monthly"; months.hidden = t !== "months";
       dom.disabled = lbd.checked;
+      finde.hidden = !((t === "monthly" && !lbd.checked) || t === "months" || t === "yearly");
       finCampo.hidden = t === "once";
     };
     [type, lbd].forEach(x => x.addEventListener("change", sync));
@@ -444,7 +452,7 @@ function seriesForm(s, date, scope) {
     box.appendChild(campo("Tarea", title, "f-t"));
     if (isAdmin()) box.appendChild(campo("Responsable", assignee, "f-a"));
     box.appendChild(campo("Se repite", type, "f-r"));
-    box.appendChild(weekly); box.appendChild(monthly); box.appendChild(months);
+    box.appendChild(weekly); box.appendChild(monthly); box.appendChild(months); box.appendChild(finde);
     box.appendChild(h("div", { class: "campos-fila" }, campo(editing && scope === "following" ? "Desde" : (type.value === "once" ? "Fecha" : "Empieza"), sdate, "f-s"), finCampo));
     box.appendChild(campo("Notas", notes, "f-n"));
     box.appendChild(err);
@@ -459,6 +467,7 @@ function seriesForm(s, date, scope) {
       if (rule.type === "weekly") { rule.days = Array.from(dchips.querySelectorAll("input:checked")).map(x => +x.value); if (!rule.days.length) { err.textContent = "Elige al menos un día de la semana."; return; } }
       if (rule.type === "monthly") { if (lbd.checked) rule.lastBusinessDay = true; else { const n = +dom.value; if (!(n >= 1 && n <= 31)) { err.textContent = "El día del mes debe estar entre 1 y 31."; return; } rule.dayOfMonth = n; } }
       if (rule.type === "months") rule.interval = +interval.value;
+      if (!finde.hidden && w2f.checked) rule.weekendToFriday = true;
       const end = rule.type === "once" ? "" : edate.value;
       if (end && end < sdate.value) { err.textContent = "La fecha final no puede ser anterior al inicio."; return; }
       const data = { title: t, notes: notes.value.trim(), rule, startDate: sdate.value, endDate: end, assigneeUid: isAdmin() ? assignee.value : S.me.uid, active: true };
@@ -561,6 +570,83 @@ function viewHoy() {
   f.appendChild(h("ul", { class: "lista-tareas", "aria-label": "Tareas del día" }, items.map(filaTarea)));
   return f;
 }
+/* ---------- cumplimiento del mes ----------
+   Cuenta las tareas que ya tocaban (días anteriores a hoy, más las de hoy que
+   ya están hechas), sin las omitidas. Las «quitadas de atrasadas» cuentan
+   como no cumplidas. Respeta el filtro de persona del administrador. */
+function cumplimientoMes(y, m) {
+  const t = today(), dim = new Date(y, m, 0).getDate();
+  let exig = 0, hechas = 0, tarde = 0, programadas = 0;
+  for (let d = 1; d <= dim; d++) {
+    const ds = y + "-" + pad(m) + "-" + pad(d);
+    itemsFor(ds).forEach(it => {
+      programadas++;
+      const hecha = !!(it.occ && it.occ.done);
+      if (ds > t || (ds === t && !hecha)) return;
+      exig++;
+      if (hecha) { hechas++; if (it.occ.doneOn && it.occ.doneOn > ds) tarde++; }
+    });
+  }
+  return { exig, hechas, tarde, noCumplidas: exig - hechas, programadas, pct: exig ? Math.round(hechas * 100 / exig) : null };
+}
+function tarjetaCumplimiento(y, m, label) {
+  const c = cumplimientoMes(y, m);
+  if (!c.programadas) return null;
+  const quien = isAdmin() ? (S.filter === "all" ? " · todo el equipo" : " · " + nameOf(S.filter)) : "";
+  const mes = label.split(" ")[0].toLowerCase();
+  if (c.pct === null) return h("section", { class: "tarjeta", "aria-label": "Cumplimiento del mes" },
+    h("p", { class: "texto-sm", style: "margin:0" }, h("b", null, c.programadas + (c.programadas === 1 ? " tarea programada" : " tareas programadas")), " en " + mes + quien + ". El cumplimiento empieza a contar cuando llegue su fecha."));
+  const detalle = [c.hechas + " de " + c.exig + " hechas"];
+  if (c.tarde) detalle.push(c.tarde + " con retraso");
+  detalle.push(c.noCumplidas ? c.noCumplidas + (c.noCumplidas === 1 ? " no cumplida" : " no cumplidas") : "ninguna sin hacer");
+  return h("section", { class: "tarjeta tarjeta--noche", "aria-label": "Cumplimiento del mes" },
+    h("div", { class: "avance-dia" }, h("strong", null, c.pct + " %"), h("span", null, "Cumplimiento de " + mes + quien)),
+    h("div", { class: "barra-progreso", role: "progressbar", "aria-label": "Cumplimiento del mes", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(c.pct) },
+      h("div", { class: "barra-progreso__valor", style: "width:" + c.pct + "%" })),
+    h("p", { class: "texto-sm", style: "margin:8px 0 0" }, detalle.join(" · ")));
+}
+
+/* ---------- carga de las actividades de FSSC 22000 (actividades-fssc.js) ----------
+   Crea las series asignadas a quien tiene la sesión abierta. Las que ya se
+   cargaron (misma clave, misma persona) se muestran y no se vuelven a crear. */
+const fsscCargadas = () => new Set(Object.values(S.series)
+  .filter(s => s.origen === ORIGEN_FSSC && s.assigneeUid === S.me.uid).map(s => s.clave));
+const fsscFaltan = () => { const ya = fsscCargadas(); return ACTIVIDADES_FSSC.filter(a => !ya.has(a.clave)).length; };
+function cargarActividadesFssc() {
+  sheet("Actividades de FSSC 22000", (box, close) => {
+    const ya = fsscCargadas(), marcas = new Map();
+    box.appendChild(h("p", { class: "detalle-meta" }, "Se crean como tareas tuyas, con su repetición. Los días y meses que la hoja no indica son una propuesta: después cambias cualquiera con «Editar»."));
+    let grupo = null, lista = null;
+    ACTIVIDADES_FSSC.forEach(a => {
+      if (a.grupo !== grupo) { grupo = a.grupo; box.appendChild(h("h4", { style: "margin:16px 0 6px" }, grupo)); lista = h("div"); box.appendChild(lista); }
+      const cargada = ya.has(a.clave), id = "fssc-" + a.clave;
+      const cb = h("input", { type: "checkbox", id, checked: !cargada, disabled: cargada });
+      if (!cargada) marcas.set(a.clave, cb);
+      const cuando = describeRule({ rule: a.rule }) + " · desde " + shortDate(a.startDate) + "/" + a.startDate.slice(0, 4);
+      lista.appendChild(h("label", { for: id, style: "display:flex;gap:10px;align-items:flex-start;padding:6px 0" }, cb,
+        h("span", null, h("b", { style: "font-weight:500" }, a.title), h("br"), h("small", { class: "texto-suave" }, cargada ? "Ya está cargada" : cuando))));
+    });
+    const err = h("p", { class: "error-form", role: "alert" });
+    const go = h("button", { class: "btn btn-primario", type: "button" });
+    const contar = () => { const n = [...marcas.values()].filter(c => c.checked).length; go.textContent = n ? "Cargar " + n + (n === 1 ? " tarea" : " tareas") : "Nada que cargar"; go.disabled = !n; };
+    marcas.forEach(c => c.addEventListener("change", contar)); contar();
+    go.addEventListener("click", async () => {
+      const elegidas = ACTIVIDADES_FSSC.filter(a => marcas.has(a.clave) && marcas.get(a.clave).checked && !fsscCargadas().has(a.clave));
+      if (!elegidas.length) { close(); return; }
+      go.disabled = true; err.textContent = "";
+      try {
+        const lote = writeBatch(db);
+        elegidas.forEach(a => lote.set(doc(collection(db, "series")), {
+          title: a.title, notes: a.notes || "", rule: a.rule, startDate: a.startDate, endDate: "",
+          assigneeUid: S.me.uid, createdBy: S.me.uid, active: true, origen: ORIGEN_FSSC, clave: a.clave }));
+        await lote.commit();
+        close(); toast("Se cargaron " + elegidas.length + (elegidas.length === 1 ? " tarea" : " tareas"), "exito");
+      } catch (e) { console.error(e); err.textContent = "No se pudieron cargar. Revisa tu conexión e inténtalo de nuevo."; go.disabled = false; }
+    });
+    box.appendChild(err); box.appendChild(h("div", { style: "margin-top:12px" }, go));
+  }, null, { enfocar: false });
+}
+
 function viewCalendario() {
   const f = document.createDocumentFragment();
   const [y, m] = S.cal.split("-").map(Number);
@@ -571,6 +657,7 @@ function viewCalendario() {
     h("h2", null, label),
     h("button", { class: "btn btn-icono btn-secundario", type: "button", "aria-label": "Mes siguiente", onclick: () => shift(1) }, "›")));
   const fp = filtroPersona(); if (fp) f.appendChild(fp);
+  const cm = tarjetaCumplimiento(y, m, label); if (cm) f.appendChild(cm);
   const grid = h("div", { class: "mes" });
   [1, 2, 3, 4, 5, 6, 0].forEach(d => grid.appendChild(h("div", { class: "mes__dow", "aria-hidden": "true" }, DOW[d].slice(0, 3))));
   const first = new Date(y, m - 1, 1), lead = (first.getDay() + 6) % 7, dim = new Date(y, m, 0).getDate();
@@ -588,6 +675,10 @@ function viewCalendario() {
     h("span", null, h("i", { style: "background:var(--crema)" }), "Pendiente"),
     h("span", null, h("i", { style: "background:var(--coral-suave)" }), "Quedó algo sin hacer"))));
   f.appendChild(h("p", { class: "texto-sm texto-suave texto-centro" }, "Toca un día para ver y marcar sus tareas."));
+  const faltan = isAdmin() ? fsscFaltan() : 0;
+  if (faltan) f.appendChild(h("div", { class: "texto-centro", style: "margin-top:8px" },
+    h("button", { class: "btn btn-secundario btn-sm btn-ancho-auto", type: "button", onclick: cargarActividadesFssc },
+      faltan === ACTIVIDADES_FSSC.length ? "Cargar actividades de FSSC 22000" : "Cargar " + faltan + " actividades de FSSC 22000 que faltan")));
   return f;
 }
 function viewEquipo() {

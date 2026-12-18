@@ -13,6 +13,7 @@ App web de un solo archivo (`index.html` + `motor.js`) para controlar las tareas
 | `index.html` | La app (pantallas, Firebase, lógica). Aquí se pega `firebaseConfig`. |
 | `tareas.css` | Estilos propios de esta sección. Debe subirse junto a `index.html`. |
 | `motor.js` | Motor de repetición (`occursOn`, `lastBusinessDay`). Debe subirse junto a `index.html`. |
+| `actividades-fssc.js` | Actividades de FSSC 22000 del Coordinador del SGI. Se cargan como tareas propias desde **Calendario → Cargar actividades de FSSC 22000** (solo administradores; no se duplican). |
 | `firestore.tareas.rules` | Reglas de seguridad de las colecciones `users`, `series` y `occ`. **No se publica completo** (ver paso 3). |
 | `pruebas/motor.test.js` | Pruebas del motor, sin dependencias. |
 | `pruebas/reglas.test.js` | Pruebas de las reglas con el emulador (opcional). |
@@ -76,6 +77,8 @@ Como `firebase.json` no existe en esta carpeta, créalo antes con `{"firestore":
 
 ## Cosas a tener en cuenta
 - El "último día hábil" descarta sábado y domingo; **no conoce feriados**.
+- Las tareas de cada mes, cada varios meses o cada año pueden marcar «Si cae en sábado o domingo, pasarla al viernes anterior» (`rule.weekendToFriday`).
+- En **Calendario**, la tarjeta de cumplimiento del mes cuenta las tareas que ya tocaban (sin las omitidas): hechas, con retraso y no cumplidas.
 - "Esta y las siguientes" al editar crea una serie nueva desde esa fecha; los registros ya hechos quedan con la serie anterior.
 - Las evidencias se guardan dentro de Firestore (fotos comprimidas o archivos de hasta 500 KB).
 - El comentario y la evidencia de cada tarea se ven y se editan en su ventana de detalle (tocar la tarea). Ya no se registran horas de inicio y fin; lo que estaba guardado se conserva en la base, solo no se muestra.
