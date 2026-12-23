@@ -16,7 +16,7 @@
        /hub/archivo sin extensión, lo que rompe las rutas relativas de CSS/JS
        según en qué URL haya quedado la página. Con ruta absoluta desde la
        raíz del sitio esto no importa. -->
-  <link rel="stylesheet" href="/css/estilos.css?v=20261223_06" />
+  <link rel="stylesheet" href="/css/estilos.css?v=20261223_07" />
 </head>
 <body class="tema-hub">
   <div class="app-shell">
@@ -55,6 +55,14 @@
       <section class="inicio__formatos" aria-labelledby="titulo-formatos">
         <h1 id="titulo-formatos">Nuevo registro</h1>
         <ul class="formatos">
+          <li class="formato">
+            <span class="formato__icono"><svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg></span>
+            <a href="reportes/nuevo.html" class="formato__nuevo">
+              <span class="formato__nombre">Reporte de hallazgo</span>
+              <span class="formato__codigo">Con fotos y punto en el plano</span>
+            </a>
+            <a href="reportes/historial.html" class="formato__historial" aria-label="Historial de Reporte de hallazgo">Historial</a>
+          </li>
           <li class="formato">
             <span class="formato__icono"><svg aria-hidden="true" class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg></span>
             <a href="sig-fo-115/index.html" class="formato__nuevo">
@@ -115,8 +123,7 @@
       </section>
 
       <!-- Solo para admin y coordinador (ver hub.js). Indicadores sale a la
-           app de Reportes, en la raíz: por eso lleva ruta absoluta. El
-           inspector levanta reportes desde el checklist, no desde aquí. -->
+           app de Reportes, en la raíz: por eso lleva ruta absoluta. -->
       <section class="inicio__gestion oculto" id="seccion-gestion" aria-labelledby="titulo-gestion">
         <h2 id="titulo-gestion">Gestión</h2>
         <ul class="gestion">

@@ -11,12 +11,13 @@
 // plano se leen una sola vez, al abrir el primer reporte.
 // =========================================================
 
-import { escaparHtml, iniciales, mostrarToast } from "./utils.js";
+import { escaparHtml, mostrarToast } from "./utils.js";
+import { prepararPagina, puedeValidar, fotoReducida, contarReportes, crearVisor } from "./reportes-comun.js";
 
 const $ = (id) => document.getElementById(id);
 const POR_PAGINA = 10;
 const contenedor = document.querySelector(".rep");
-const lista = $("lista"), formulario = $("detalle"), visor = $("visor");
+const lista = $("lista"), formulario = $("detalle");
 
 let usuario = null, perfil = null;
 const estado = {
@@ -49,10 +50,8 @@ const nombrePropio = () => perfil.nombre || perfil.correo;
 protegerPagina(null, async (user, datos, permisos) => {
   usuario = user;
   perfil = datos;
-  $("texto-usuario").textContent = nombrePropio();
-  $("avatar-usuario").textContent = iniciales(nombrePropio());
-  aplicarVisibilidadNav(perfil, permisos);
-  if (perfil.rol !== "admin" && permisos?.validacion !== true) {
+  prepararPagina(perfil, permisos);
+  if (!puedeValidar(perfil, permisos)) {
     contenedor.innerHTML = '<p class="rep__vacio">Tu cuenta no tiene permiso para validar reportes. Pídelo a un administrador.</p>';
     return;
   }
@@ -67,8 +66,6 @@ protegerPagina(null, async (user, datos, permisos) => {
   if (enlazado) abrir(enlazado);
   else abrirPrimero();
 });
-
-$("btn-salir").addEventListener("click", () => cerrarSesionYSalir());
 
 async function leerReporte(id) {
   try {
@@ -85,27 +82,8 @@ async function leerReporte(id) {
    Bandeja
    --------------------------------------------------------- */
 
-/** Cuenta en el servidor (1 lectura por conteo). El SDK compat no trae count(). */
 async function contar() {
-  const uno = async (valor) => {
-    const respuesta = await fetch(
-      `https://firestore.googleapis.com/v1/projects/${FIREBASE_CONFIG.projectId}/databases/(default)/documents:runAggregationQuery`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${await auth.currentUser.getIdToken()}` },
-        body: JSON.stringify({ structuredAggregationQuery: {
-          structuredQuery: {
-            from: [{ collectionId: "reportes" }],
-            where: { fieldFilter: { field: { fieldPath: "estado" }, op: "EQUAL", value: { stringValue: valor } } },
-          },
-          aggregations: [{ alias: "n", count: {} }],
-        } }),
-      }
-    );
-    if (!respuesta.ok) throw new Error(`Conteo: ${respuesta.status}`);
-    window.MedidorLecturas?.contar("reportes (conteo)", 1);
-    return Number((await respuesta.json())[0].result.aggregateFields.n.integerValue);
-  };
+  const uno = (valor) => contarReportes([["estado", "EQUAL", valor]]);
   try {
     const [pendiente, validado] = await Promise.all([uno("pendiente"), uno("validado")]);
     estado.conteos = { pendiente, validado };
@@ -157,10 +135,6 @@ async function cargarMas() {
   }
 }
 
-/** Pide a Cloudinary la foto ya reducida: la original pesa mucho para una miniatura. */
-const fotoReducida = (url, ancho, recorte = "") =>
-  String(url || "").replace(/(res\.cloudinary\.com\/[^/]+\/image\/upload\/)/, `$1w_${ancho}${recorte},q_auto,f_auto/`);
-
 const pildora = (g) => (g ? `<span class="rep__pildora rep__pildora--${claseGravedad(g)}">${escaparHtml(g)}</span>` : "");
 
 function pintarLista() {
@@ -185,12 +159,6 @@ function pintarLista() {
       </button>`;
   }).join("") + (estado.hayMas ? '<button type="button" class="btn btn-secundario btn-sm rep__mas" data-mas>Cargar más</button>' : "");
 }
-
-// Si Cloudinary no entrega la versión reducida, se usa la original.
-document.addEventListener("error", (evento) => {
-  const { target } = evento;
-  if (target.dataset?.original && target.src !== target.dataset.original) target.src = target.dataset.original;
-}, true);
 
 lista.addEventListener("click", async (evento) => {
   if (evento.target.closest("[data-mas]")) {
@@ -608,20 +576,5 @@ $("d-miniaturas").addEventListener("click", (evento) => {
   if (boton) pintarFoto(Number(boton.dataset.foto));
 });
 
-function verEnGrande(i) {
-  const n = estado.fotos.length;
-  estado.foto = (i + n) % n;
-  visor.querySelector("img").src = estado.fotos[estado.foto];
-  visor.classList.toggle("visor--una", n < 2);
-}
-$("d-foto").addEventListener("click", () => { verEnGrande(estado.foto); visor.showModal(); });
-visor.addEventListener("click", (evento) => {
-  const accion = evento.target.dataset.visor;
-  if (accion === "cerrar" || evento.target === visor) visor.close();
-  else if (accion) verEnGrande(estado.foto + Number(accion));
-});
-visor.addEventListener("keydown", (evento) => {
-  if (evento.key === "ArrowLeft") verEnGrande(estado.foto - 1);
-  if (evento.key === "ArrowRight") verEnGrande(estado.foto + 1);
-});
-visor.addEventListener("close", () => pintarFoto(estado.foto));
+const verEnGrande = crearVisor(pintarFoto);
+$("d-foto").addEventListener("click", () => verEnGrande(estado.fotos, estado.foto));

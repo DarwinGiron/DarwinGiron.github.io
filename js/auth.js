@@ -79,15 +79,6 @@ function protegerPagina(modulo, callback) {
  * Oculta del menú los enlaces <a data-modulo="..."> a los que el usuario
  * actual (inspector) no tiene acceso. El admin y los enlaces sin
  * data-modulo nunca se ocultan.
- *
- * data-modulo="nuevo-reporte" es un caso especial: a propósito NO tiene
- * checkbox en la pestaña Permisos (configuracion/permisosInspector nunca
- * trae esa clave), así que para cualquier inspector siempre evalúa a "sin
- * acceso" y el enlace queda oculto de forma permanente. La página
- * inspector.html sigue funcionando igual para ellos vía el botón "+ Agregar
- * reporte" de SIG-FO-115 (que abre la URL directo, sin pasar por el nav);
- * lo único que cambia es que no aparece como opción de menú para crear un
- * reporte "suelto". El admin conserva el enlace siempre (bypass de rol).
  * @param {object} perfil perfil del usuario actual
  * @param {object|null} permisos permisos del inspector (null para admin)
  */
@@ -107,14 +98,13 @@ function aplicarVisibilidadNav(perfil, permisos) {
 // Al generarlo desde aquí, el listado es idéntico en todas y solo cambia cuál
 // queda marcada como activa.
 //
-// "Nuevo reporte" NO va en el menú a propósito: se crea desde el botón de la
-// pantalla de Reportes. El enlace directo a inspector.html sigue funcionando
-// (ej. el "+ Agregar reporte" de SIG-FO-115).
+// "Nuevo reporte" NO va en este menú: se crea desde el Hub, desde el historial
+// o con el "+ Agregar reporte" de SIG-FO-115.
 // ---------------------------------------------------------------------------
 const MODULOS_NAV = [
   { etiqueta: "← Formatos", archivo: null, href: "/hub/index.html", modulo: null },
   { etiqueta: "Dashboard", archivo: "dashboard.html", enAdmin: true, modulo: "dashboard" },
-  { etiqueta: "Reportes", archivo: "reportes.html", enAdmin: false, modulo: null },
+  { etiqueta: "Reportes", archivo: null, href: "/hub/reportes/historial.html", modulo: null },
   { etiqueta: "Validación", archivo: null, href: "/hub/reportes/index.html", modulo: "validacion" },
   { etiqueta: "Configuraciones", archivo: "catalogos.html", enAdmin: true, modulo: "configuraciones" },
   { etiqueta: "Informes", archivo: "informes.html", enAdmin: true, modulo: "informes" }
@@ -209,7 +199,7 @@ function rutaAdminDashboard() {
   return window.location.pathname.includes("/admin/") ? "dashboard.html" : "admin/dashboard.html";
 }
 function rutaInspector() {
-  return window.location.pathname.includes("/admin/") ? "../inspector.html" : "inspector.html";
+  return "/hub/reportes/nuevo.html";
 }
 
 function mostrarErrorSesion(mensaje) {

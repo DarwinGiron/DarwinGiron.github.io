@@ -28,8 +28,7 @@ protegerPagina({}, ({ user, perfil }) => {
   }
 
   // Validación, indicadores y usuarios arrancan ocultos en el HTML y solo se
-  // descubren para admin/coordinador: el inspector no valida nada, él
-  // levanta reportes desde el botón dentro del checklist.
+  // descubren para admin/coordinador.
   seccionGestion.classList.toggle("oculto", !esRolDeGestion(perfil.rol));
 });
 

@@ -22,6 +22,8 @@ ISO 22000:2018 e ISO/TS 22002-4.
 /index.html                  Login
 /inspector.html               Formulario del inspector (mobile-first)
 /admin/dashboard.html         Estadísticas y mapas de calor
+/hub/reportes/nuevo.html      Levantar un reporte de hallazgo (antes /inspector.html)
+/hub/reportes/historial.html  Consultar reportes (antes /reportes.html)
 /hub/reportes/index.html      Bandeja de validación de reportes (antes /admin/validacion.html)
 /admin/catalogos.html         CRUD de zonas, procesos, normas y usuarios
 /css/styles.css                Estilos globales

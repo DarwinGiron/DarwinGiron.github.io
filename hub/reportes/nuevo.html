@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <script src="/js/tema-horario.js"></script>
+  <base href="/hub/reportes/" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a1f38" />
+  <title>Reporte de hallazgo · COGUSA</title>
+  <link rel="stylesheet" href="/css/estilos.css?v=20261223_07" />
+</head>
+<body class="tema-hub">
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="app-header__marca">
+        <a href="../index.html" class="app-header__logo" style="text-decoration: none; color: inherit;">SGI</a>
+        <div class="app-header__titulos">
+          <div class="titulo">Reporte de hallazgo</div>
+          <div class="subtitulo" id="texto-usuario">—</div>
+        </div>
+      </div>
+      <nav class="nav-superior" aria-label="Secciones">
+        <a href="../index.html" class="nav-superior__item"><svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Inicio</a>
+        <a href="nuevo.html" class="nav-superior__item activo" aria-current="page"><svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nuevo</a>
+        <a href="historial.html" class="nav-superior__item"><svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>Historial</a>
+        <a href="index.html" class="nav-superior__item" data-modulo="validacion" style="display:none;"><svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 12l2 2 4-4"/><path d="M12 3l7 4v5c0 4.4-3 8.4-7 9-4-.6-7-4.6-7-9V7l7-4z"/></svg>Validar</a>
+        <a href="/admin/dashboard.html" class="nav-superior__item" data-modulo="dashboard" style="display:none;"><svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>Indicadores</a>
+        <a href="/admin/informes.html" class="nav-superior__item" data-modulo="informes" style="display:none;"><svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>Informes</a>
+        <a href="/admin/catalogos.html" class="nav-superior__item nav-superior__extra" data-modulo="configuraciones" style="display:none;"><svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Catálogos</a>
+      </nav>
+      <div class="app-header__acciones">
+        <span class="avatar avatar--claro avatar--sm" id="avatar-usuario" aria-hidden="true">—</span>
+        <button id="btn-salir" class="btn btn-texto btn-sm" type="button">Salir</button>
+      </div>
+    </header>
+
+    <main class="app-main nrep" id="app">
+      <a href="historial.html" class="nrep__aviso nrep__aviso--info oculto" id="aviso-correcciones"></a>
+      <div id="mensaje-global" class="oculto" role="status"></div>
+
+      <div id="vista-formulario">
+        <form id="form-reporte" class="nrep__form" novalidate>
+          <section class="tarjeta" aria-labelledby="t-que">
+            <h2 id="t-que">Qué encontraste</h2>
+            <div class="nrep__fotos" id="grid-fotos">
+              <label class="boton-agregar-foto" id="boton-agregar-foto">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                <span>Agregar foto</span>
+                <input type="file" accept="image/*" id="input-foto" />
+              </label>
+            </div>
+            <p class="nrep__ayuda">De 1 a 3 fotos.</p>
+            <label class="rep__campo">Descripción <textarea id="descripcion" rows="3" placeholder="Describe lo que observaste"></textarea></label>
+            <label class="rep__campo">Categoría <select id="categoria"><option value="">Elegir…</option></select></label>
+          </section>
+
+          <section class="tarjeta" aria-labelledby="t-donde">
+            <h2 id="t-donde">Dónde y cuándo</h2>
+            <div class="nrep__par">
+              <div class="rep__campo rep__zona">
+                <label for="zona">Zona</label>
+                <input type="text" id="zona" autocomplete="off" placeholder="Escribe para buscar" />
+                <div class="lista-sugerencias" id="lista-zona" style="display:none;"></div>
+              </div>
+              <label class="rep__campo">Proceso <select id="proceso"><option value="">Elegir…</option></select></label>
+            </div>
+            <p class="nrep__ayuda" id="ayuda-plano">Toca el plano en el punto exacto del hallazgo.</p>
+            <div class="contenedor-plano" id="contenedor-plano"></div>
+            <div class="nrep__par nrep__par--fecha">
+              <label class="rep__campo">Fecha y hora <input type="datetime-local" id="fechaHora" /></label>
+              <label class="rep__campo">Turno <select id="turno"><option value="">Elegir…</option></select></label>
+            </div>
+          </section>
+
+          <div class="nrep__pie"><button type="submit" class="btn btn-dorado" id="btn-enviar">Enviar reporte</button></div>
+        </form>
+      </div>
+
+      <section id="vista-confirmacion" class="tarjeta nrep__listo oculto">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg>
+        <h2>Reporte enviado</h2>
+        <p>Quedó pendiente de que el coordinador lo valide.</p>
+        <button type="button" class="btn btn-dorado oculto" id="btn-volver-inspeccion">Volver a la inspección</button>
+        <button type="button" class="btn btn-secundario" id="btn-nuevo-reporte">Hacer otro reporte</button>
+        <a class="btn btn-secundario" id="enlace-ver-reporte" href="historial.html">Ver este reporte</a>
+      </section>
+    </main>
+
+    <nav class="nav-inferior" aria-label="Secciones">
+        <a href="../index.html" class="nav-inferior__item"><svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Inicio</a>
+        <a href="nuevo.html" class="nav-inferior__item activo" aria-current="page"><svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nuevo</a>
+        <a href="historial.html" class="nav-inferior__item"><svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>Historial</a>
+        <a href="index.html" class="nav-inferior__item" data-modulo="validacion" style="display:none;"><svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 12l2 2 4-4"/><path d="M12 3l7 4v5c0 4.4-3 8.4-7 9-4-.6-7-4.6-7-9V7l7-4z"/></svg>Validar</a>
+    </nav>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="/js/medidor-lecturas.js"></script>
+  <script src="/js/config.js"></script>
+  <script src="/js/firebase-init.js"></script>
+  <script src="/js/auth.js?v=20261223_03"></script>
+  <script src="/js/reportes.js?v=20261223_02"></script>
+  <script src="https://cdn.jsdelivr.net/npm/browser-image-compression@2.0.2/dist/browser-image-compression.js"></script>
+  <script src="/js/cloudinary.js"></script>
+  <script type="module" src="/hub/js/reporte-nuevo.js?v=20261223_01"></script>
+</body>
+</html>

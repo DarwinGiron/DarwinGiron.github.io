@@ -20,6 +20,8 @@ const NOMBRES = {
   "/admin/dashboard.html": "Dashboard",
   "/admin/validacion.html": "Validación de reportes (anterior)",
   "/hub/reportes/": "Validar reportes",
+  "/hub/reportes/nuevo.html": "Reporte de hallazgo · nuevo",
+  "/hub/reportes/historial.html": "Reporte de hallazgo · historial",
   "/admin/informes.html": "Informes",
   "/admin/catalogos.html": "Configuraciones (Reportes)",
   "/hub/": "Hub · inicio",

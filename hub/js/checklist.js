@@ -167,11 +167,10 @@ if (parametrosUrlIniciales.get("fecha") && parametrosUrlIniciales.get("turno")) 
 }
 
 /* ---------------------------------------------------------
-   Puente con el sistema de Reportes (inspector.html)
+   Puente con los reportes de hallazgo (hub/reportes/nuevo.html)
 
    Un criterio marcado "No cumple" puede levantar un reporte formal con
-   fotos. Ese formulario vive en el OTRO sistema (mismo sitio, carpeta
-   raíz), así que salir de aquí descarta todo el recorrido en memoria: por
+   fotos. Ese formulario es otra página, así que salir de aquí descarta todo el recorrido en memoria: por
    eso se guarda antes de navegar y se deja el contexto en localStorage.
 
    Se usa localStorage y no solo el query string porque algunos servidores
@@ -181,7 +180,7 @@ if (parametrosUrlIniciales.get("fecha") && parametrosUrlIniciales.get("turno")) 
 
 const CLAVE_REPORTE_PENDIENTE = "sigfo115_reporte_pendiente";
 const CLAVE_REPORTE_CREADO = "sigfo115_reporte_creado";
-const URL_NUEVO_REPORTE = "/inspector.html";
+const URL_NUEVO_REPORTE = "/hub/reportes/nuevo.html";
 
 /** Lee (y consume) el resumen del reporte que se acaba de crear, si lo hay. */
 function leerReporteRecienCreado() {
