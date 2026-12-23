@@ -9,7 +9,9 @@ import { protegerPagina, cerrarSesion, esAdministrador } from "./auth.js";
 import { obtenerConfig } from "./datos.js";
 import { mostrarToast, escaparHtml, formatearFechaCorta, iniciales } from "./utils.js";
 
-const POR_PAGINA = 20;
+const POR_PAGINA = 20; // tanda de "Cargar más" en el celular
+const ALTO_FILA = 42; // px, igual que .hist__tabla td en estilos.css
+const FILAS_MINIMAS = 4;
 
 const textoUsuario = document.getElementById("texto-usuario");
 const btnSalir = document.getElementById("btn-salir");
@@ -19,13 +21,17 @@ const filtroMes = document.getElementById("filtro-mes");
 const filtroMaquina = document.getElementById("filtro-maquina");
 const filtroTurno = document.getElementById("filtro-turno");
 const filtroBusqueda = document.getElementById("filtro-busqueda");
-const btnFiltrar = document.getElementById("btn-filtrar");
+const filtroResultado = document.getElementById("filtro-resultado");
 const btnLimpiarFiltros = document.getElementById("btn-limpiar-filtros");
 
 const tituloLista = document.getElementById("titulo-lista");
 const listaTarjetas = document.getElementById("lista-tarjetas");
 const cuerpoTabla = document.getElementById("cuerpo-tabla");
 const btnCargarMas = document.getElementById("btn-cargar-mas");
+const paginas = document.getElementById("paginas");
+const paginasTexto = document.getElementById("paginas-texto");
+const btnPaginaAnterior = document.getElementById("btn-pagina-anterior");
+const btnPaginaSiguiente = document.getElementById("btn-pagina-siguiente");
 
 const vistaLista = document.getElementById("vista-lista");
 const vistaDetalle = document.getElementById("vista-detalle");
@@ -55,7 +61,9 @@ const estado = {
   mesCargado: null, // mes (YYYY-MM) que está actualmente en registrosDelMes
   registrosDelMes: [], // TODOS los registros del mes cargado, tal como llegan de Firestore (sin filtrar)
   registrosMes: [], // registrosDelMes ya filtrados en el navegador por máquina/turno/búsqueda
-  visibles: POR_PAGINA, // cuántos de registrosMes se están mostrando (paginación en cliente)
+  resultado: "", // "" todas · "si" cumplen · "no" con algún NO
+  visibles: POR_PAGINA, // celular: cuántos de registrosMes se están mostrando
+  pagina: 0, // escritorio: página de la tabla (las filas que caben en pantalla)
   cargando: false,
   editandoId: null,
   editandoRespuestas: [], // [{ preguntaId, texto, valor }] del registro que se está editando
@@ -153,38 +161,54 @@ function rangoDelMes(mesISO) {
   return { inicio, fin };
 }
 
-// El botón "Aplicar filtros" solo vuelve a consultar Firestore si el mes
-// elegido es distinto del que ya está en memoria. Si el mes no cambió,
-// máquina/turno/búsqueda se resuelven enteramente en el navegador contra
-// estado.registrosDelMes, sin generar ninguna lectura nueva.
-btnFiltrar.addEventListener("click", () => {
-  const mesISO = filtroMes.value || mesActualISO();
-  if (mesISO !== estado.mesCargado) {
-    cargarMes();
-  } else {
-    aplicarFiltros();
-  }
+// Los filtros se aplican al cambiarlos. Solo el mes consulta Firestore (y solo
+// si es distinto del que ya está en memoria); máquina, turno, resultado y
+// búsqueda se resuelven en el navegador contra estado.registrosDelMes.
+// La espera evita leer un mes de más mientras se teclea o se usan las flechas.
+let esperaMes = null;
+filtroMes.addEventListener("change", () => {
+  clearTimeout(esperaMes);
+  esperaMes = setTimeout(cambiarMes, 400);
+});
+
+function cambiarMes() {
+  if (!filtroMes.value) filtroMes.value = mesActualISO();
+  if (filtroMes.value === estado.mesCargado) aplicarFiltros();
+  else cargarMes();
+}
+
+filtroMaquina.addEventListener("change", () => aplicarFiltros());
+filtroTurno.addEventListener("change", () => aplicarFiltros());
+filtroBusqueda.addEventListener("input", () => aplicarFiltros());
+
+filtroResultado.addEventListener("click", (evento) => {
+  const boton = evento.target.closest("[data-resultado]");
+  if (!boton) return;
+  estado.resultado = boton.dataset.resultado;
+  aplicarFiltros();
 });
 
 btnLimpiarFiltros.addEventListener("click", () => {
+  clearTimeout(esperaMes);
   filtroMes.value = mesActualISO();
   filtroMaquina.value = "";
   filtroTurno.value = "";
   filtroBusqueda.value = "";
-  btnLimpiarFiltros.classList.add("oculto");
-  cargarMes();
+  estado.resultado = "";
+  cambiarMes();
 });
 
-filtroBusqueda.addEventListener("input", () => {
-  aplicarFiltros();
-});
+let cargaActual = 0;
 
 async function cargarMes() {
+  const carga = ++cargaActual; // si se cambia de mes otra vez, esta respuesta se descarta
   estado.visibles = POR_PAGINA;
   estado.cargando = true;
   tituloLista.textContent = "Cargando…";
   listaTarjetas.innerHTML = '<p class="estado-vacio">Cargando liberaciones…</p>';
-  cuerpoTabla.innerHTML = `<tr><td colspan="8" class="texto-suave texto-centro">Cargando liberaciones…</td></tr>`;
+  cuerpoTabla.innerHTML = `<tr><td colspan="8" class="hist__vacio">Cargando liberaciones…</td></tr>`;
+  paginas.classList.add("oculto");
+  btnCargarMas.classList.add("oculto");
 
   try {
     const mesISO = filtroMes.value || mesActualISO();
@@ -201,6 +225,7 @@ async function cargarMes() {
       .orderBy("fecha", "desc");
 
     const snap = await consulta.get();
+    if (carga !== cargaActual) return;
     estado.mesCargado = mesISO;
     estado.registrosDelMes = snap.docs
       .map((d) => ({ id: d.id, ...d.data() }))
@@ -208,6 +233,7 @@ async function cargarMes() {
 
     aplicarFiltros();
   } catch (error) {
+    if (carga !== cargaActual) return;
     console.error("Error al cargar el historial:", error);
     mostrarToast(`No se pudieron cargar las liberaciones. ${error.message || ""}`, "error");
     estado.mesCargado = filtroMes.value || mesActualISO();
@@ -218,20 +244,22 @@ async function cargarMes() {
   }
 }
 
-// Aplica máquina/turno/búsqueda sobre estado.registrosDelMes (ya en memoria,
-// sin volver a tocar Firestore) y repinta. Es lo que corren el botón
-// "Aplicar filtros" (cuando el mes no cambió), la búsqueda en vivo y
-// cualquier edición/eliminación que deba refrescar la vista filtrada.
+// Aplica los filtros sobre estado.registrosDelMes (ya en memoria, sin volver a
+// tocar Firestore) y repinta desde el principio.
 function aplicarFiltros() {
-  const huboFiltroExtra = Boolean(filtroMaquina.value || filtroTurno.value || filtroBusqueda.value.trim());
-  btnLimpiarFiltros.classList.toggle("oculto", !huboFiltroExtra && filtroMes.value === mesActualISO());
-
   estado.registrosMes = registrosFiltrados();
   estado.visibles = POR_PAGINA;
+  estado.pagina = 0;
   render();
 }
 
-function registrosFiltrados() {
+function hayFiltros() {
+  return Boolean(filtroMaquina.value || filtroTurno.value || filtroBusqueda.value.trim() || estado.resultado)
+    || filtroMes.value !== mesActualISO();
+}
+
+/** Registros del mes según máquina, turno y búsqueda (sin mirar el resultado). */
+function registrosSinResultado() {
   const maquina = filtroMaquina.value;
   const turno = filtroTurno.value;
   const termino = filtroBusqueda.value.trim().toLowerCase();
@@ -248,96 +276,140 @@ function registrosFiltrados() {
   });
 }
 
+function registrosFiltrados() {
+  const registros = registrosSinResultado();
+  if (!estado.resultado) return registros;
+  return registros.filter((r) => Boolean(r.limpiezaSanitizacion) === (estado.resultado === "si"));
+}
+
 btnCargarMas.addEventListener("click", () => {
   estado.visibles += POR_PAGINA;
   render();
 });
 
+btnPaginaAnterior.addEventListener("click", () => { estado.pagina -= 1; render(); });
+btnPaginaSiguiente.addEventListener("click", () => { estado.pagina += 1; render(); });
+
+let esperaTamano = null;
+window.addEventListener("resize", () => {
+  clearTimeout(esperaTamano);
+  esperaTamano = setTimeout(() => { if (!estado.detalleId && !estado.cargando) render(); }, 150);
+});
+
 /* ---------------------------------------------------------
-   Render: tarjetas (móvil) + tabla (escritorio) — solo lectura,
-   sin editar/eliminar. Esas acciones viven en la vista de detalle.
+   Render: lista (celular) + tabla (escritorio) — solo lectura.
+   Editar y eliminar viven en la vista de detalle.
    --------------------------------------------------------- */
 
-function render() {
-  // estado.registrosMes ya viene filtrado por máquina/turno/búsqueda
-  // (ver aplicarFiltros); render() solo pagina y pinta.
-  const filtrados = estado.registrosMes;
-  tituloLista.textContent = `${filtrados.length} liberación${filtrados.length === 1 ? "" : "es"} este mes`;
+/** "Mié 23/12": el mes y el año ya están en el filtro y en el título. */
+function fechaLista(iso) {
+  const [a, m, d] = String(iso || "").split("-").map(Number);
+  if (!a || !m || !d) return "—";
+  const dia = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"][new Date(a, m - 1, d).getDay()];
+  return `${dia} ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}`;
+}
 
-  if (filtrados.length === 0) {
-    listaTarjetas.innerHTML = `<p class="estado-vacio">No hay liberaciones que coincidan con los filtros.</p>`;
-    cuerpoTabla.innerHTML = "";
+function nombreMes(mesISO) {
+  const [a, m] = mesISO.split("-").map(Number);
+  return new Date(a, m - 1, 1).toLocaleDateString("es", { month: "long", year: "numeric" });
+}
+
+/** Filas que caben entre la cabecera de la tabla y la barra inferior. */
+function filasQueCaben() {
+  const inicio = cuerpoTabla.getBoundingClientRect().top + window.scrollY;
+  const barraInferior = document.querySelector(".nav-inferior").offsetHeight;
+  const pieTabla = 74; // botones de página + margen de la tarjeta
+  return Math.max(FILAS_MINIMAS, Math.floor((window.innerHeight - barraInferior - pieTabla - inicio) / ALTO_FILA));
+}
+
+function render() {
+  // estado.registrosMes ya viene filtrado (ver aplicarFiltros); aquí solo se
+  // pagina y se pinta.
+  const filtrados = estado.registrosMes;
+  const total = filtrados.length;
+
+  tituloLista.textContent =
+    `${total} ${total === 1 ? "liberación" : "liberaciones"} en ${nombreMes(estado.mesCargado || mesActualISO())}`;
+  btnLimpiarFiltros.classList.toggle("oculto", !hayFiltros());
+
+  const base = registrosSinResultado();
+  const cumplen = base.filter((r) => r.limpiezaSanitizacion).length;
+  filtroResultado.querySelectorAll("[data-resultado]").forEach((boton) => {
+    boton.setAttribute("aria-pressed", String(boton.dataset.resultado === estado.resultado));
+  });
+  filtroResultado.querySelector('[data-resultado="si"] b').textContent = cumplen;
+  filtroResultado.querySelector('[data-resultado="no"] b').textContent = base.length - cumplen;
+
+  if (total === 0) {
+    const mensaje = estado.registrosDelMes.length
+      ? "Ninguna liberación coincide con los filtros."
+      : "No hay liberaciones en este mes.";
+    listaTarjetas.innerHTML = `<p class="estado-vacio">${mensaje}</p>`;
+    cuerpoTabla.innerHTML = `<tr><td colspan="8" class="hist__vacio">${mensaje}</td></tr>`;
     btnCargarMas.classList.add("oculto");
+    paginas.classList.add("oculto");
     return;
   }
 
-  const visibles = filtrados.slice(0, estado.visibles);
-  listaTarjetas.innerHTML = visibles.map((r) => tarjetaHtml(r)).join("");
-  cuerpoTabla.innerHTML = visibles.map((r) => filaTablaHtml(r)).join("");
-  btnCargarMas.classList.toggle("oculto", visibles.length >= filtrados.length);
+  listaTarjetas.innerHTML = filtrados.slice(0, estado.visibles).map(filaMovilHtml).join("");
+  btnCargarMas.classList.toggle("oculto", estado.visibles >= total);
+
+  const porPagina = filasQueCaben();
+  const ultima = Math.ceil(total / porPagina) - 1;
+  estado.pagina = Math.min(Math.max(estado.pagina, 0), ultima);
+  const desde = estado.pagina * porPagina;
+  cuerpoTabla.innerHTML = filtrados.slice(desde, desde + porPagina).map(filaTablaHtml).join("");
+  paginas.classList.toggle("oculto", ultima === 0);
+  paginasTexto.textContent = `${desde + 1}–${Math.min(desde + porPagina, total)} de ${total}`;
+  btnPaginaAnterior.disabled = estado.pagina === 0;
+  btnPaginaSiguiente.disabled = estado.pagina === ultima;
 
   vincularAcciones();
 }
 
-function badgeLimpieza(registro) {
-  return registro.limpiezaSanitizacion
-    ? '<span class="badge badge-si">SÍ</span>'
-    : '<span class="badge badge-no">NO</span>';
+function resultadoHtml(registro) {
+  const cumple = Boolean(registro.limpiezaSanitizacion);
+  return `<span class="hist__sello ${cumple ? "" : "hist__sello--no"}">${cumple ? ICONO_SI : ICONO_NO}${cumple ? "SÍ" : "NO"}</span>`;
 }
 
 function badgeCorregido(registro) {
   return registro.editadoEn ? '<span class="badge badge-corregido">Corregido</span>' : "";
 }
 
-function tarjetaHtml(r) {
+function filaMovilHtml(r) {
   return `
-    <div class="registro-tarjeta" data-id="${r.id}" data-accion="ver" role="button" tabindex="0">
-      <div class="registro-tarjeta__cabecera">
-        <div>
-          <div class="registro-tarjeta__maquina">${escaparHtml(r.maquina)} ${badgeCorregido(r)}</div>
-          <div class="registro-tarjeta__meta">
-            ${escaparHtml(formatearFechaCorta(r.fecha))} · Turno ${escaparHtml(String(r.turno))} · Orden ${escaparHtml(r.ordenNo)}
-          </div>
-          <div class="registro-tarjeta__meta">Cliente: ${escaparHtml(r.cliente)}</div>
-          <div class="registro-tarjeta__meta">Inspector: ${escaparHtml(r.inspectorNombre || "—")}</div>
-        </div>
-        ${badgeLimpieza(r)}
-      </div>
-      ${r.observaciones ? `<p class="texto-sm mb-0">${escaparHtml(r.observaciones)}</p>` : ""}
-      <div class="registro-tarjeta__acciones">
-        <button type="button" class="btn btn-secundario btn-sm btn-ancho-auto" data-accion="ver" data-id="${r.id}">Ver detalle →</button>
-      </div>
-    </div>`;
+    <button type="button" class="hist__fila" data-id="${r.id}" data-accion="ver">
+      <span class="hist__fila-texto">
+        <span class="hist__fila-titulo"><strong>${escaparHtml(r.maquina)}</strong> ${badgeCorregido(r)}</span>
+        <span class="hist__fila-cliente">${escaparHtml(r.cliente || "—")}</span>
+        <span class="hist__fila-meta">${fechaLista(r.fecha)} · T${escaparHtml(String(r.turno))} · ${escaparHtml(r.ordenNo || "—")} · ${escaparHtml(r.inspectorNombre || "—")}</span>
+      </span>
+      ${resultadoHtml(r)}
+    </button>`;
 }
 
 function filaTablaHtml(r) {
+  const cliente = escaparHtml(r.cliente || "—");
+  const inspector = escaparHtml(r.inspectorNombre || "—");
   return `
-    <tr data-id="${r.id}">
-      <td>${escaparHtml(formatearFechaCorta(r.fecha))}</td>
+    <tr data-id="${r.id}" data-accion="ver" class="${r.limpiezaSanitizacion ? "" : "hist__tr--no"}">
+      <td>${fechaLista(r.fecha)}</td>
       <td>${escaparHtml(String(r.turno))}</td>
-      <td>${escaparHtml(r.maquina)} ${badgeCorregido(r)}</td>
-      <td>${escaparHtml(r.ordenNo)}</td>
-      <td>${escaparHtml(r.cliente)}</td>
-      <td>${badgeLimpieza(r)}</td>
-      <td>${escaparHtml(r.inspectorNombre || "—")}</td>
-      <td>
-        <button type="button" class="btn btn-secundario btn-sm btn-ancho-auto" data-accion="ver" data-id="${r.id}">Ver →</button>
-      </td>
+      <td><strong>${escaparHtml(r.maquina)}</strong> ${badgeCorregido(r)}</td>
+      <td>${escaparHtml(r.ordenNo || "—")}</td>
+      <td title="${cliente}">${cliente}</td>
+      <td title="${inspector}">${inspector}</td>
+      <td>${resultadoHtml(r)}</td>
+      <td><button type="button" class="hist__ver" data-accion="ver" data-id="${r.id}" aria-label="Ver ${escaparHtml(r.maquina)}, orden ${escaparHtml(r.ordenNo || "sin número")}">›</button></td>
     </tr>`;
 }
 
 function vincularAcciones() {
-  document.querySelectorAll('[data-accion="ver"]').forEach((el) => {
+  document.querySelectorAll('#vista-lista [data-accion="ver"]').forEach((el) => {
     el.addEventListener("click", (evento) => {
-      // Evita doble navegación cuando el botón interior también dispara el click de la tarjeta.
+      // Evita doble navegación: el botón ">" vive dentro de la fila, que también abre.
       evento.stopPropagation();
       abrirDetalle(el.dataset.id);
-    });
-    el.addEventListener("keydown", (evento) => {
-      if (evento.key === "Enter" || evento.key === " ") {
-        evento.preventDefault();
-        abrirDetalle(el.dataset.id);
-      }
     });
   });
 }
@@ -446,6 +518,7 @@ function cerrarDetalle() {
   estado.detalleId = null;
   vistaDetalle.classList.add("oculto");
   vistaLista.classList.remove("oculto");
+  render(); // con la lista a la vista ya se puede medir cuántas filas caben
   window.scrollTo(0, scrollLista);
   if (idEnUrl()) history.pushState(null, "", "historial.html");
 }

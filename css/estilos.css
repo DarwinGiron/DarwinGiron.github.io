@@ -4562,43 +4562,8 @@ body.tema-sig-fo-101 .toggle-si-no--sm .toggle-si-no__opcion {
   font-size: 13px;
 }
 
-body.tema-sig-fo-101 .registro-tarjeta {
-  background: var(--superficie);
-  border: 1px solid var(--borde);
-  border-radius: var(--r-md);
-  padding: 14px;
-  margin-bottom: 10px;
-  cursor: pointer;
-  transition: border-color .12s ease, box-shadow .12s ease;
-}
-
-body.tema-sig-fo-101 .registro-tarjeta:hover,
-body.tema-sig-fo-101 .registro-tarjeta:focus-visible {
-  border-color: var(--dorado-600, #C6A15B);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, .06);
-  outline: none;
-}
-
 body.tema-sig-fo-101 .tabla-historial tbody tr:hover {
   background: var(--marino-50, rgba(15, 42, 74, .04));
-}
-
-body.tema-sig-fo-101 .registro-tarjeta__cabecera {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 10px;
-  margin-bottom: 8px;
-}
-
-body.tema-sig-fo-101 .registro-tarjeta__maquina { font-weight: 800; font-size: 15px; color: var(--marino-900); }
-
-body.tema-sig-fo-101 .registro-tarjeta__meta { font-size: 12px; color: var(--tinta-3); margin-top: 2px; }
-
-body.tema-sig-fo-101 .registro-tarjeta__acciones {
-  display: flex;
-  gap: 8px;
-  margin-top: 10px;
 }
 
 body.tema-sig-fo-101 .tabla-historial {
@@ -4925,6 +4890,116 @@ body.tema-sig-fo-101 {
 }
 
 /* ============================================================================
+   SIG-FO-101: lista del historial (historial.html)
+   ----------------------------------------------------------------------------
+   Filtros en una línea (dos en el celular) para que la lista sea lo principal.
+   En escritorio la tabla muestra las filas que caben y pagina: el alto de
+   .hist__tabla td debe coincidir con ALTO_FILA en historial.js.
+   ============================================================================ */
+body.tema-sig-fo-101 .app-main:has(#vista-lista:not(.oculto)) { padding-top: 10px; padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+body.tema-sig-fo-101 .hist { padding: 12px 14px 4px; margin-bottom: 0; }
+body.tema-sig-fo-101 .hist__oculto-visual { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+body.tema-sig-fo-101 .hist__filtros { display: flex; flex-wrap: wrap; gap: 8px; }
+body.tema-sig-fo-101 .hist__filtros > * {
+  flex: 1 1 42%; width: 0; min-width: 0; height: 44px; padding: 0 12px; margin: 0;
+  border: 1.5px solid var(--x-borde-fuerte); border-radius: var(--r-md);
+  background-color: var(--superficie); color: var(--tinta); font-size: 16px; text-overflow: ellipsis;
+}
+body.tema-sig-fo-101 .hist__filtros > #filtro-busqueda { flex-basis: 60%; }
+body.tema-sig-fo-101 .hist__filtros > #filtro-turno { flex: 0 0 106px; }
+body.tema-sig-fo-101 .hist__filtros > #filtro-mes { flex: 1 1 56%; }
+body.tema-sig-fo-101 .hist__filtros > #filtro-maquina { flex: 1 1 32%; }
+body.tema-sig-fo-101 .hist__filtros select {
+  appearance: none; -webkit-appearance: none; padding-right: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237a879c' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 10px center; background-size: 16px;
+}
+:root[data-theme="dark"] body.tema-sig-fo-101 .hist__filtros > * { color-scheme: dark; }
+:root[data-theme="dark"] body.tema-sig-fo-101 .hist__filtros option { background: #0d0c09; }
+body.tema-sig-fo-101 .hist__filtros > *:focus { outline: none; border-color: var(--marino-500); box-shadow: 0 0 0 3px var(--marino-100); }
+
+body.tema-sig-fo-101 .hist__resumen { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 10px 0 8px; }
+body.tema-sig-fo-101 .hist__resumen h2 { margin: 0; font-size: 15px; font-weight: 800; color: var(--tinta); }
+body.tema-sig-fo-101 .hist__limpiar {
+  min-height: 32px; padding: 0; border: 0; background: none; color: var(--marino-700);
+  font-size: 13px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+body.tema-sig-fo-101 .hist__resultado {
+  display: flex; flex: 1 0 100%; padding: 3px; border-radius: var(--r-md); background: var(--marino-100);
+}
+body.tema-sig-fo-101 .hist__resultado button {
+  flex: 1; min-height: 38px; padding: 0 14px; border: 0; border-radius: 9px; background: none;
+  color: var(--tinta-2); font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer;
+}
+body.tema-sig-fo-101 .hist__resultado b { font-weight: 800; font-variant-numeric: tabular-nums; }
+body.tema-sig-fo-101 .hist__resultado button[aria-pressed="true"] { background: var(--x-superficie-elevada); color: var(--tinta); box-shadow: 0 1px 3px rgba(10, 31, 56, 0.18); }
+body.tema-sig-fo-101 .hist__resultado button:focus-visible,
+body.tema-sig-fo-101 .hist__limpiar:focus-visible { outline: 3px solid var(--x-anillo-foco); }
+
+body.tema-sig-fo-101 .hist__sello {
+  display: inline-flex; vertical-align: middle; align-items: center; gap: 5px; flex: none;
+  color: var(--x-bien-ink); font-size: 13px; font-weight: 800;
+}
+body.tema-sig-fo-101 .hist__sello svg { width: 16px; height: 16px; }
+body.tema-sig-fo-101 .hist__sello--no { padding: 2px 9px 2px 6px; border-radius: 999px; background: var(--x-critico-suave); color: var(--x-critico-ink); }
+body.tema-sig-fo-101 .hist .badge-corregido { background: var(--x-alerta-suave); color: var(--x-alerta-ink); padding: 2px 8px; vertical-align: middle; }
+
+/* Celular y tableta: renglones compactos */
+body.tema-sig-fo-101 .hist__fila {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 0; border: 0; border-top: 1px solid var(--borde);
+  background: none; color: var(--tinta); text-align: left; cursor: pointer;
+}
+body.tema-sig-fo-101 .hist__fila:focus-visible { outline: 3px solid var(--x-anillo-foco); outline-offset: -3px; }
+body.tema-sig-fo-101 .hist__fila-texto { flex: 1; min-width: 0; display: grid; gap: 1px; line-height: 1.3; }
+body.tema-sig-fo-101 .hist__fila-texto > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.tema-sig-fo-101 .hist__fila-titulo { font-size: 15px; }
+body.tema-sig-fo-101 .hist__fila-cliente { font-size: 13px; }
+body.tema-sig-fo-101 .hist__fila-meta { font-size: 12px; color: var(--tinta-2); font-variant-numeric: tabular-nums; }
+body.tema-sig-fo-101 .hist__mas { width: 100%; margin: 8px 0 10px; }
+
+/* Escritorio: tabla de renglones de alto fijo */
+body.tema-sig-fo-101 .hist__tabla { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+body.tema-sig-fo-101 .hist__tabla th {
+  height: 34px; padding: 0 10px; border-bottom: 1px solid var(--x-borde-fuerte);
+  font-size: 12px; font-weight: 700; text-align: left; color: var(--tinta-2);
+}
+body.tema-sig-fo-101 .hist__tabla td {
+  height: 42px; padding: 0 10px; border-bottom: 1px solid var(--borde);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+body.tema-sig-fo-101 .hist__tabla tr[data-accion] { cursor: pointer; }
+body.tema-sig-fo-101 .hist__tr--no { background: color-mix(in srgb, var(--x-critico-suave) 45%, transparent); }
+body.tema-sig-fo-101 .hist__tabla tr[data-accion]:hover { background: var(--x-marino-050); }
+body.tema-sig-fo-101 .hist__tabla .hist__vacio { height: 160px; text-align: center; color: var(--tinta-2); }
+body.tema-sig-fo-101 .hist__ver {
+  width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: none;
+  color: var(--tinta-3); font-size: 22px; line-height: 1; cursor: pointer;
+}
+body.tema-sig-fo-101 .hist__tabla td:last-child { padding: 0; text-align: center; }
+body.tema-sig-fo-101 tr:hover .hist__ver { color: var(--marino-700); }
+body.tema-sig-fo-101 .hist__ver:focus-visible { outline: 3px solid var(--x-anillo-foco); outline-offset: -2px; }
+body.tema-sig-fo-101 .hist__paginas { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 10px 0 8px; }
+body.tema-sig-fo-101 .hist__paginas span { margin-right: auto; font-size: 14px; color: var(--tinta-2); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 719.98px) {
+  body.tema-sig-fo-101 .app-shell:has(#vista-lista) .app-header { padding-block: 7px; }
+}
+@media (min-width: 720px) {
+  body.tema-sig-fo-101 .hist { padding: 14px 20px 4px; }
+  body.tema-sig-fo-101 .hist__filtros { flex-wrap: nowrap; }
+  body.tema-sig-fo-101 .hist__filtros > #filtro-busqueda { flex: 1 1 0; }
+  body.tema-sig-fo-101 .hist__filtros > #filtro-turno { flex-basis: 120px; }
+  body.tema-sig-fo-101 .hist__filtros > #filtro-mes,
+  body.tema-sig-fo-101 .hist__filtros > #filtro-maquina { flex: 0 0 200px; }
+  body.tema-sig-fo-101 .hist__resultado { flex: none; margin-left: auto; }
+  body.tema-sig-fo-101 .hist__resultado button { min-height: 34px; }
+}
+@media (min-width: 900px) {
+  body.tema-sig-fo-101 .app-main:has(#vista-lista) { max-width: 1240px; }
+}
+
+/* ============================================================================
    SIG-FO-101: detalle de una liberación (historial.html?ver=…)
    ----------------------------------------------------------------------------
    Todo el registro a la vista, sin desplazar: dos columnas desde 720px (datos |
@@ -5006,7 +5081,6 @@ body.tema-sig-fo-101 .detalle .badge-corregido { background: var(--x-alerta-suav
   body.tema-sig-fo-101 .app-main:has(#vista-detalle:not(.oculto)) {
     padding: 6px 12px calc(10px + env(safe-area-inset-bottom));
   }
-  body.tema-sig-fo-101 .app-shell:has(#vista-detalle:not(.oculto)) .app-header { padding-block: 7px; }
   body.tema-sig-fo-101 .detalle-barra { margin-bottom: 6px; }
   body.tema-sig-fo-101 .detalle__respuestas h3 { display: none; } /* ya lo dice la cabecera */
   body.tema-sig-fo-101 .detalle__respuestas { padding: 0 14px 6px; border-top: 0; }
@@ -5058,7 +5132,6 @@ body.tema-sig-fo-101 .detalle .badge-corregido { background: var(--x-alerta-suav
   --tinta-3: #BDB9AB;   /* ayudas y textos secundarios */
 }
 :root[data-theme="dark"] body.tema-sig-fo-101 .tarjeta__titulo,
-:root[data-theme="dark"] body.tema-sig-fo-101 .registro-tarjeta__maquina,
 :root[data-theme="dark"] body.tema-sig-fo-101 .modal-caja__cabecera h3 {
   color: #F1D27A;       /* dorado claro de la marca */
 }

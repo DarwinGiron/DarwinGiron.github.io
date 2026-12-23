@@ -9,7 +9,7 @@
   <title>Historial · SIG-FO-101</title>
   <!-- Subir ?v= al cambiar estilos.css o historial.js para esta pantalla: evita
        que el navegador mezcle el HTML nuevo con un CSS o JS viejo guardado. -->
-  <link rel="stylesheet" href="/css/estilos.css?v=20261223_01" />
+  <link rel="stylesheet" href="/css/estilos.css?v=20261223_02" />
 </head>
 <body class="tema-sig-fo-101">
   <div class="app-shell">
@@ -26,69 +26,57 @@
 
     <main class="app-main">
       <div id="vista-lista">
-        <section class="tarjeta">
-          <h2 class="tarjeta__titulo">Filtros</h2>
-          <div class="campo campo-busqueda mb-0" style="margin-bottom: 14px;">
-            <label for="filtro-busqueda">Buscar por orden, cliente o inspector</label>
-            <input type="search" id="filtro-busqueda" placeholder="Ej. 4821, Corrugados S.A., Juan Pérez…" />
+        <section class="tarjeta hist">
+          <!-- Los filtros se aplican al cambiarlos; no hace falta un botón. -->
+          <div class="hist__filtros" role="search">
+            <input type="search" id="filtro-busqueda" aria-label="Buscar por orden, cliente o inspector" placeholder="Orden, cliente o inspector" />
+            <select id="filtro-turno" aria-label="Turno">
+              <option value="">Turno</option>
+              <option value="1">Turno 1</option>
+              <option value="2">Turno 2</option>
+              <option value="3">Turno 3</option>
+            </select>
+            <input type="month" id="filtro-mes" aria-label="Mes" />
+            <select id="filtro-maquina" aria-label="Máquina">
+              <option value="">Máquina</option>
+            </select>
           </div>
-          <div class="filtros">
-            <div class="campo mb-0">
-              <label for="filtro-mes">Mes</label>
-              <input type="month" id="filtro-mes" />
-            </div>
-            <div class="campo mb-0">
-              <label for="filtro-maquina">Máquina</label>
-              <select id="filtro-maquina">
-                <option value="">Todas</option>
-              </select>
-            </div>
-            <div class="campo mb-0">
-              <label for="filtro-turno">Turno</label>
-              <select id="filtro-turno">
-                <option value="">Todos</option>
-                <option value="1">Turno 1</option>
-                <option value="2">Turno 2</option>
-                <option value="3">Turno 3</option>
-              </select>
-            </div>
-            <div class="campo mb-0" style="align-self: end;">
-              <button type="button" id="btn-filtrar" class="btn btn-primario btn-sm">Aplicar filtros</button>
-            </div>
-          </div>
-          <div class="grupo-botones" style="margin-top: 14px;">
-            <button type="button" id="btn-limpiar-filtros" class="btn btn-secundario btn-sm btn-ancho-auto oculto">
-              Limpiar filtros
-            </button>
-          </div>
-        </section>
 
-        <section class="tarjeta">
-          <h2 class="tarjeta__titulo" id="titulo-lista">Liberaciones del mes</h2>
+          <div class="hist__resumen">
+            <h2 id="titulo-lista" aria-live="polite">Liberaciones del mes</h2>
+            <button type="button" id="btn-limpiar-filtros" class="hist__limpiar oculto">Limpiar filtros</button>
+            <div class="hist__resultado" id="filtro-resultado" role="group" aria-label="Resultado">
+              <button type="button" data-resultado="" aria-pressed="true">Todas</button>
+              <button type="button" data-resultado="si" aria-pressed="false">Cumplen <b></b></button>
+              <button type="button" data-resultado="no" aria-pressed="false">Con NO <b></b></button>
+            </div>
+          </div>
 
           <div id="lista-tarjetas" class="solo-movil"></div>
+          <button type="button" id="btn-cargar-mas" class="btn btn-secundario btn-sm solo-movil hist__mas oculto">Cargar más</button>
 
-          <div class="solo-escritorio" style="overflow-x: auto;">
-            <table class="tabla-historial">
+          <div class="solo-escritorio">
+            <table class="hist__tabla">
               <thead>
                 <tr>
-                  <th>Fecha</th>
-                  <th>Turno</th>
-                  <th>Máquina</th>
-                  <th>Orden</th>
+                  <th style="width: 96px;">Fecha</th>
+                  <th style="width: 66px;">Turno</th>
+                  <th style="width: 206px;">Máquina</th>
+                  <th style="width: 104px;">Orden</th>
                   <th>Cliente</th>
-                  <th>L/S</th>
-                  <th>Inspector</th>
-                  <th></th>
+                  <th style="width: 230px;">Inspector</th>
+                  <th style="width: 100px;">Resultado</th>
+                  <th style="width: 44px;"><span class="hist__oculto-visual">Ver</span></th>
                 </tr>
               </thead>
               <tbody id="cuerpo-tabla"></tbody>
             </table>
+            <nav class="hist__paginas oculto" id="paginas" aria-label="Páginas del historial">
+              <span id="paginas-texto"></span>
+              <button type="button" class="btn btn-secundario btn-sm btn-ancho-auto" id="btn-pagina-anterior">← Anterior</button>
+              <button type="button" class="btn btn-secundario btn-sm btn-ancho-auto" id="btn-pagina-siguiente">Siguiente →</button>
+            </nav>
           </div>
-
-          <button type="button" id="btn-cargar-mas" class="btn btn-secundario btn-sm" style="margin-top: 14px;">
-            Cargar más
-          </button>
         </section>
       </div>
 
@@ -158,6 +146,6 @@
   <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore-compat.js"></script>
   <script src="/js/medidor-lecturas.js"></script>
-  <script type="module" src="/hub/sig-fo-101/historial.js?v=20261223_01"></script>
+  <script type="module" src="/hub/sig-fo-101/historial.js?v=20261223_02"></script>
 </body>
 </html>
