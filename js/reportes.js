@@ -1,6 +1,6 @@
 // ============================================================================
 // REPORTES.JS - Lógica del formulario del inspector y utilidades compartidas
-// de reportes (usadas también por validacion.html y dashboard.html)
+// de reportes (usadas también por hub/reportes y dashboard.html)
 // ============================================================================
 // MODELO DE DATOS - colección "reportes" (documento por hallazgo):
 // {
@@ -314,11 +314,9 @@ async function capturarGPS() {
 // PLANO REAL (imagen) INTERACTIVO - carga, tamaño configurable y captura de tap
 // ---------------------------------------------------------------------------
 
-/** Ruta de la imagen del plano real, ajustada según la profundidad de carpetas. */
 /** Ruta del plano local por defecto (usado si el admin no ha subido uno propio). */
 function rutaPlanoImagenPorDefecto() {
-  const rutaBase = window.location.pathname.includes("/admin/") ? "../" : "";
-  return rutaBase + "assets/plano-planta-real.png";
+  return "/assets/plano-planta-real.png";
 }
 
 let _cachePlanoArchivo = null;
@@ -852,10 +850,9 @@ function renderizarCampanaAdmin(reportes) {
     panel.innerHTML = `<p class="ayuda" style="padding:12px; margin:0;">No hay reportes pendientes de validar.</p>`;
     return;
   }
-  const rutaValidacion = window.location.pathname.includes("/admin/") ? "validacion.html" : "admin/validacion.html";
   const visibles = reportes.slice(0, 8);
   panel.innerHTML = visibles.map((r) => `
-    <a class="campana-item" href="${rutaValidacion}">
+    <a class="campana-item" href="/hub/reportes/index.html?ver=${encodeURIComponent(r.id)}">
       <p>Nuevo reporte de <strong>${r.zona}</strong> (${r.inspectorNombre || "Inspector"}) del día ${formatearFechaHora(r.fechaHora)}.</p>
     </a>
   `).join("") + (n > visibles.length ? `<p class="ayuda" style="padding:8px 14px; margin:0;">y más pendientes en Validación...</p>` : "");

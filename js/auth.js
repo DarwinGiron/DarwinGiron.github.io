@@ -115,7 +115,7 @@ const MODULOS_NAV = [
   { etiqueta: "← Formatos", archivo: null, href: "/hub/index.html", modulo: null },
   { etiqueta: "Dashboard", archivo: "dashboard.html", enAdmin: true, modulo: "dashboard" },
   { etiqueta: "Reportes", archivo: "reportes.html", enAdmin: false, modulo: null },
-  { etiqueta: "Validación", archivo: "validacion.html", enAdmin: true, modulo: "validacion" },
+  { etiqueta: "Validación", archivo: null, href: "/hub/reportes/index.html", modulo: "validacion" },
   { etiqueta: "Configuraciones", archivo: "catalogos.html", enAdmin: true, modulo: "configuraciones" },
   { etiqueta: "Informes", archivo: "informes.html", enAdmin: true, modulo: "informes" }
 ];
@@ -202,6 +202,7 @@ function rutaRelativaIndex() {
   // index.html en la raíz del sitio ahora es el hub de formatos (redirige a
   // hub/index.html); el login propio de Reportes se movió a login.html
   // para no chocar con esa ruta.
+  if (window.location.pathname.startsWith("/hub/")) return "/hub/login.html";
   return window.location.pathname.includes("/admin/") ? "../login.html" : "login.html";
 }
 function rutaAdminDashboard() {

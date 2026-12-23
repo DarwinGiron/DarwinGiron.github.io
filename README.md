@@ -22,7 +22,7 @@ ISO 22000:2018 e ISO/TS 22002-4.
 /index.html                  Login
 /inspector.html               Formulario del inspector (mobile-first)
 /admin/dashboard.html         Estadísticas y mapas de calor
-/admin/validacion.html        Bandeja de validación de reportes
+/hub/reportes/index.html      Bandeja de validación de reportes (antes /admin/validacion.html)
 /admin/catalogos.html         CRUD de zonas, procesos, normas y usuarios
 /css/styles.css                Estilos globales
 /js/config.js                  Credenciales Firebase/Cloudinary (EDITAR)

@@ -16,7 +16,7 @@
        /hub/archivo sin extensión, lo que rompe las rutas relativas de CSS/JS
        según en qué URL haya quedado la página. Con ruta absoluta desde la
        raíz del sitio esto no importa. -->
-  <link rel="stylesheet" href="/css/estilos.css?v=20261223_05" />
+  <link rel="stylesheet" href="/css/estilos.css?v=20261223_06" />
 </head>
 <body class="tema-hub">
   <div class="app-shell">
@@ -114,13 +114,13 @@
         </ul>
       </section>
 
-      <!-- Solo para admin y coordinador (ver hub.js). Los dos primeros salen a
-           la app de Reportes, en la raíz: por eso llevan ruta absoluta. El
+      <!-- Solo para admin y coordinador (ver hub.js). Indicadores sale a la
+           app de Reportes, en la raíz: por eso lleva ruta absoluta. El
            inspector levanta reportes desde el checklist, no desde aquí. -->
       <section class="inicio__gestion oculto" id="seccion-gestion" aria-labelledby="titulo-gestion">
         <h2 id="titulo-gestion">Gestión</h2>
         <ul class="gestion">
-            <li><a href="/admin/validacion.html" class="gestion__enlace"><svg aria-hidden="true" class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4"/><path d="M12 3l7 4v5c0 4.4-3 8.4-7 9-4-.6-7-4.6-7-9V7l7-4Z"/></svg><span><strong>Validar reportes</strong><small>Hallazgos por revisar y clasificar</small></span></a></li>
+            <li><a href="reportes/index.html" class="gestion__enlace"><svg aria-hidden="true" class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4"/><path d="M12 3l7 4v5c0 4.4-3 8.4-7 9-4-.6-7-4.6-7-9V7l7-4Z"/></svg><span><strong>Validar reportes</strong><small>Hallazgos por revisar y clasificar</small></span></a></li>
             <li><a href="/admin/dashboard.html" class="gestion__enlace"><svg aria-hidden="true" class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><span><strong>Indicadores</strong><small>Tablero, informes y catálogos</small></span></a></li>
             <li><a href="usuarios.html" class="gestion__enlace"><svg aria-hidden="true" class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span><strong>Usuarios</strong><small>Cuentas, roles y accesos</small></span></a></li>
         </ul>
