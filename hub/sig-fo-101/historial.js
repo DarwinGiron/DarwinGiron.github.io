@@ -6,10 +6,13 @@
 
 import { db, FieldValue } from "./firebase-config.js";
 import { protegerPagina, cerrarSesion, esAdministrador } from "./auth.js";
-import { obtenerConfig } from "./datos.js";
+import { obtenerConfig, obtenerCatalogoClientes, agregarClienteAlCatalogo } from "./datos.js";
+import {
+  traerLiberaciones, leerLiberacion, leerMesCompleto, cumpleFiltros, contarLiberaciones,
+} from "./consultas.js";
 import { mostrarToast, escaparHtml, formatearFechaCorta, iniciales } from "./utils.js";
 
-const POR_PAGINA = 20; // tanda de "Cargar más" en el celular
+const TANDA_MOVIL = 10; // registros que trae "Cargar más" en el celular
 const ALTO_FILA = 42; // px, igual que .hist__tabla td en estilos.css
 const FILAS_MINIMAS = 4;
 
@@ -21,6 +24,7 @@ const filtroMes = document.getElementById("filtro-mes");
 const filtroMaquina = document.getElementById("filtro-maquina");
 const filtroTurno = document.getElementById("filtro-turno");
 const filtroBusqueda = document.getElementById("filtro-busqueda");
+const sugerencias = document.getElementById("sugerencias");
 const filtroResultado = document.getElementById("filtro-resultado");
 const btnLimpiarFiltros = document.getElementById("btn-limpiar-filtros");
 
@@ -58,11 +62,15 @@ const estado = {
   perfil: null,
   esAdmin: false,
   maquinas: [],
-  mesCargado: null, // mes (YYYY-MM) que está actualmente en registrosDelMes
-  registrosDelMes: [], // TODOS los registros del mes cargado, tal como llegan de Firestore (sin filtrar)
-  registrosMes: [], // registrosDelMes ya filtrados en el navegador por máquina/turno/búsqueda
+  registros: [], // lo leído hasta ahora de la consulta actual, en orden
+  cursor: null, // último documento leído: de ahí sigue la próxima página
+  hayMas: false,
+  total: null, // conteos del servidor para los filtros actuales (null = sin dato)
+  conNo: null,
+  iniciada: false, // ya se hizo la primera consulta de la lista
+  suelto: null, // registro abierto por enlace, que puede no estar en la lista
   resultado: "", // "" todas · "si" cumplen · "no" con algún NO
-  visibles: POR_PAGINA, // celular: cuántos de registrosMes se están mostrando
+  busqueda: null, // { tipo: "orden"|"cliente"|"inspector"|"prefijo", valor, texto }
   pagina: 0, // escritorio: página de la tabla (las filas que caben en pantalla)
   cargando: false,
   editandoId: null,
@@ -90,13 +98,11 @@ protegerPagina(async ({ user, perfil }) => {
     console.error("No se pudo cargar la configuración de SIG-FO-101:", error);
   }
 
-  // Con ?ver= (enlace directo o página recargada) se carga el mes de ESE
-  // registro, que puede no ser el actual.
-  const idVer = idEnUrl();
-  filtroMes.value = (idVer && (await mesDelRegistro(idVer))) || mesActualISO();
-  await cargarMes();
-
-  if (idVer && idVer === idEnUrl()) mostrarSegunUrl();
+  filtroMes.value = mesActualISO();
+  // Con ?ver= (enlace o página recargada) se lee solo ese registro; la lista
+  // se consulta hasta que se vuelve a ella.
+  if (idEnUrl()) await mostrarSegunUrl();
+  else await consultar();
 });
 
 btnSalir.addEventListener("click", () => cerrarSesion());
@@ -110,29 +116,32 @@ function idEnUrl() {
   return new URLSearchParams(window.location.search).get("ver");
 }
 
-/** Mes (YYYY-MM) de un registro, leyendo solo ese documento; null si no está. */
-async function mesDelRegistro(id) {
-  try {
-    const snap = await db.collection("liberaciones").doc(id).get();
-    return snap.exists ? String(snap.data().fecha || "").slice(0, 7) || null : null;
-  } catch (error) {
-    console.warn("No se pudo leer el registro del enlace:", error);
-    return null;
-  }
+function registroPorId(id) {
+  return estado.registros.find((r) => r.id === id) || (estado.suelto?.id === id ? estado.suelto : null);
 }
 
 /** Deja en pantalla lo que dice la dirección (al cargar, y con Atrás/Adelante). */
-function mostrarSegunUrl() {
+async function mostrarSegunUrl() {
   const id = idEnUrl();
-  if (id && estado.registrosDelMes.some((r) => r.id === id)) {
+  if (id && !registroPorId(id)) {
+    try {
+      estado.suelto = await leerLiberacion(id);
+    } catch (error) {
+      console.warn("No se pudo leer el registro del enlace:", error);
+    }
+    if (idEnUrl() !== id) return; // se navegó a otro lado mientras cargaba
+    if (estado.suelto?.id === id && !estado.iniciada) filtroMes.value = String(estado.suelto.fecha).slice(0, 7);
+  }
+  if (id && registroPorId(id)) {
     abrirDetalle(id);
     return;
   }
   if (id) {
-    mostrarToast("Ese registro no está en la lista cargada o ya fue eliminado.", "error");
+    mostrarToast("Ese registro no existe o ya fue eliminado.", "error");
     history.replaceState(null, "", "historial.html");
   }
   if (estado.detalleId) cerrarDetalle();
+  else if (!estado.iniciada) await consultar();
 }
 
 window.addEventListener("popstate", () => {
@@ -161,140 +170,311 @@ function rangoDelMes(mesISO) {
   return { inicio, fin };
 }
 
-// Los filtros se aplican al cambiarlos. Solo el mes consulta Firestore (y solo
-// si es distinto del que ya está en memoria); máquina, turno, resultado y
-// búsqueda se resuelven en el navegador contra estado.registrosDelMes.
-// La espera evita leer un mes de más mientras se teclea o se usan las flechas.
-let esperaMes = null;
-filtroMes.addEventListener("change", () => {
-  clearTimeout(esperaMes);
-  esperaMes = setTimeout(cambiarMes, 400);
-});
-
-function cambiarMes() {
-  if (!filtroMes.value) filtroMes.value = mesActualISO();
-  if (filtroMes.value === estado.mesCargado) aplicarFiltros();
-  else cargarMes();
+// Cada filtro es una consulta a Firestore que trae solo la página visible.
+// La espera junta los cambios seguidos (flechas del mes, por ejemplo).
+let espera = null;
+function consultarPronto() {
+  clearTimeout(espera);
+  espera = setTimeout(consultar, 350);
 }
-
-filtroMaquina.addEventListener("change", () => aplicarFiltros());
-filtroTurno.addEventListener("change", () => aplicarFiltros());
-filtroBusqueda.addEventListener("input", () => aplicarFiltros());
+filtroMes.addEventListener("change", () => {
+  if (!filtroMes.value) filtroMes.value = mesActualISO();
+  consultarPronto();
+});
+filtroMaquina.addEventListener("change", consultarPronto);
+filtroTurno.addEventListener("change", consultarPronto);
 
 filtroResultado.addEventListener("click", (evento) => {
   const boton = evento.target.closest("[data-resultado]");
-  if (!boton) return;
+  if (!boton || boton.dataset.resultado === estado.resultado) return;
   estado.resultado = boton.dataset.resultado;
-  aplicarFiltros();
+  consultar({ conservarConteos: true });
 });
 
 btnLimpiarFiltros.addEventListener("click", () => {
-  clearTimeout(esperaMes);
   filtroMes.value = mesActualISO();
   filtroMaquina.value = "";
   filtroTurno.value = "";
   filtroBusqueda.value = "";
+  estado.busqueda = null;
   estado.resultado = "";
-  cambiarMes();
+  consultar();
 });
 
-let cargaActual = 0;
+/** La búsqueda por orden o por inicio de nombre recorre todos los meses. */
+function esBusquedaGlobal() {
+  return estado.busqueda?.tipo === "orden" || estado.busqueda?.tipo === "prefijo";
+}
 
-async function cargarMes() {
-  const carga = ++cargaActual; // si se cambia de mes otra vez, esta respuesta se descarta
-  estado.visibles = POR_PAGINA;
-  estado.cargando = true;
-  tituloLista.textContent = "Cargando…";
+function filtrosActuales({ conResultado = true } = {}) {
+  const { inicio, fin } = rangoDelMes(filtroMes.value || mesActualISO());
+  const { tipo, valor } = estado.busqueda || {};
+  return {
+    inicio, fin,
+    maquina: filtroMaquina.value,
+    turno: filtroTurno.value ? Number(filtroTurno.value) : undefined,
+    cumple: conResultado && estado.resultado ? estado.resultado === "si" : undefined,
+    cliente: tipo === "cliente" ? valor : undefined,
+    inspectorUid: tipo === "inspector" ? valor : undefined,
+    prefijo: esBusquedaGlobal() ? { campo: tipo === "orden" ? "ordenNo" : "cliente", texto: valor } : undefined,
+  };
+}
+
+let consultaActual = 0;
+let mesDeRespaldo = null; // { inicio, registros }: solo si falta un índice
+
+/** Empieza de cero con los filtros de la pantalla. */
+async function consultar({ conservarConteos = false } = {}) {
+  clearTimeout(espera);
+  const consulta = ++consultaActual; // las respuestas de una consulta anterior se descartan
+  Object.assign(estado, { registros: [], cursor: null, hayMas: true, pagina: 0, cargando: true, iniciada: true });
+  if (!conservarConteos) Object.assign(estado, { total: null, conNo: null });
+
+  pintarResumen();
+  [filtroMes, filtroMaquina, filtroTurno].forEach((c) => { c.disabled = esBusquedaGlobal(); });
   listaTarjetas.innerHTML = '<p class="estado-vacio">Cargando liberaciones…</p>';
   cuerpoTabla.innerHTML = `<tr><td colspan="8" class="hist__vacio">Cargando liberaciones…</td></tr>`;
   paginas.classList.add("oculto");
   btnCargarMas.classList.add("oculto");
 
+  if (!conservarConteos) contar(consulta);
   try {
-    const mesISO = filtroMes.value || mesActualISO();
-    const { inicio, fin } = rangoDelMes(mesISO);
-
-    // Solo se filtra por rango de fecha en Firestore: máquina, turno y
-    // búsqueda se aplican después, en el navegador, sobre este mismo
-    // resultado (ver registrosFiltrados/aplicarFiltros). Así, cambiar
-    // máquina o turno nunca dispara una nueva consulta mientras el mes
-    // elegido sea el que ya está cargado.
-    const consulta = db.collection("liberaciones")
-      .where("fecha", ">=", inicio)
-      .where("fecha", "<=", fin)
-      .orderBy("fecha", "desc");
-
-    const snap = await consulta.get();
-    if (carga !== cargaActual) return;
-    estado.mesCargado = mesISO;
-    estado.registrosDelMes = snap.docs
-      .map((d) => ({ id: d.id, ...d.data() }))
-      .sort((a, b) => (b.timestamp?.toMillis?.() || 0) - (a.timestamp?.toMillis?.() || 0));
-
-    aplicarFiltros();
+    await traerMas(esEscritorio() ? filasQueCaben() : TANDA_MOVIL);
   } catch (error) {
-    if (carga !== cargaActual) return;
+    if (consulta !== consultaActual) return;
     console.error("Error al cargar el historial:", error);
     mostrarToast(`No se pudieron cargar las liberaciones. ${error.message || ""}`, "error");
-    estado.mesCargado = filtroMes.value || mesActualISO();
-    estado.registrosDelMes = [];
-    aplicarFiltros();
+    estado.hayMas = false;
+  }
+  if (consulta !== consultaActual) return;
+  estado.cargando = false;
+  render();
+}
+
+/** Lee `cantidad` registros más, a continuación de los que ya hay. */
+async function traerMas(cantidad) {
+  const consulta = consultaActual;
+  const filtros = filtrosActuales();
+  try {
+    const { registros, cursor } = await traerLiberaciones(filtros, cantidad, estado.cursor);
+    if (consulta !== consultaActual) return;
+    estado.registros.push(...registros);
+    estado.cursor = cursor;
+    estado.hayMas = registros.length === cantidad;
+  } catch (error) {
+    if (error?.code !== "failed-precondition" || filtros.prefijo) throw error;
+    // Falta un índice: se sigue trabajando con el mes completo (más lecturas).
+    console.warn("Falta un índice de Firestore para esta consulta. Créalo con el enlace de este mensaje:", error.message);
+    if (mesDeRespaldo?.inicio !== filtros.inicio) {
+      mesDeRespaldo = { inicio: filtros.inicio, registros: await leerMesCompleto(filtros.inicio, filtros.fin) };
+    }
+    if (consulta !== consultaActual) return;
+    const base = mesDeRespaldo.registros.filter((r) => cumpleFiltros(r, filtrosActuales({ conResultado: false })));
+    estado.registros = base.filter((r) => cumpleFiltros(r, filtros));
+    estado.hayMas = false;
+    estado.total = base.length;
+    estado.conNo = base.filter((r) => r.limpiezaSanitizacion === false).length;
+  }
+  recordarNombres(estado.registros);
+}
+
+/** Total y cuántas tienen algún NO, contados por el servidor. */
+async function contar(consulta = consultaActual) {
+  if (esBusquedaGlobal()) return;
+  const filtros = filtrosActuales({ conResultado: false });
+  const [total, conNo] = await Promise.all([
+    contarLiberaciones(filtros),
+    contarLiberaciones({ ...filtros, cumple: false }),
+  ]);
+  if (consulta !== consultaActual || total === null || conNo === null) return;
+  Object.assign(estado, { total, conNo });
+  if (!estado.cargando && !estado.detalleId) render();
+  else pintarResumen();
+}
+
+/** Cuántos registros hay en total con el resultado elegido (null = no se sabe). */
+function totalLista() {
+  if (!estado.hayMas && !estado.cargando) return estado.registros.length;
+  if (estado.total === null) return null;
+  if (estado.resultado === "no") return estado.conNo;
+  return estado.resultado === "si" ? estado.total - estado.conNo : estado.total;
+}
+
+function esEscritorio() {
+  return window.matchMedia("(min-width: 900px)").matches;
+}
+
+btnCargarMas.addEventListener("click", () => conBotonOcupado(btnCargarMas, async () => {
+  await traerMas(TANDA_MOVIL);
+}));
+
+btnPaginaAnterior.addEventListener("click", () => { estado.pagina -= 1; render(); });
+btnPaginaSiguiente.addEventListener("click", () => conBotonOcupado(btnPaginaSiguiente, async () => {
+  const porPagina = filasQueCaben();
+  const hasta = (estado.pagina + 2) * porPagina;
+  // Volver a una página ya vista, o avanzar otra vez, no la vuelve a leer.
+  if (estado.registros.length < hasta && estado.hayMas) await traerMas(hasta - estado.registros.length);
+  if (estado.registros.length > (estado.pagina + 1) * porPagina) estado.pagina += 1;
+}));
+
+async function conBotonOcupado(boton, tarea) {
+  const consulta = consultaActual;
+  boton.disabled = true;
+  try {
+    await tarea();
+  } catch (error) {
+    console.error("Error al cargar más registros:", error);
+    mostrarToast(`No se pudieron cargar más registros. ${error.message || ""}`, "error");
   } finally {
-    estado.cargando = false;
+    boton.disabled = false;
+    if (consulta === consultaActual) render();
   }
 }
 
-// Aplica los filtros sobre estado.registrosDelMes (ya en memoria, sin volver a
-// tocar Firestore) y repinta desde el principio.
-function aplicarFiltros() {
-  estado.registrosMes = registrosFiltrados();
-  estado.visibles = POR_PAGINA;
-  estado.pagina = 0;
+/** Completa la página visible si le faltan filas (pantalla más grande, registro eliminado). */
+async function completarPagina() {
+  if (estado.detalleId || estado.cargando || !esEscritorio()) return render();
+  const faltan = (estado.pagina + 1) * filasQueCaben() - estado.registros.length;
+  if (faltan > 0 && estado.hayMas) {
+    try { await traerMas(faltan); } catch (error) { console.warn("No se pudo completar la página:", error); }
+  }
   render();
 }
 
-function hayFiltros() {
-  return Boolean(filtroMaquina.value || filtroTurno.value || filtroBusqueda.value.trim() || estado.resultado)
-    || filtroMes.value !== mesActualISO();
-}
-
-/** Registros del mes según máquina, turno y búsqueda (sin mirar el resultado). */
-function registrosSinResultado() {
-  const maquina = filtroMaquina.value;
-  const turno = filtroTurno.value;
-  const termino = filtroBusqueda.value.trim().toLowerCase();
-
-  return estado.registrosDelMes.filter((r) => {
-    if (maquina && r.maquina !== maquina) return false;
-    if (turno && String(r.turno) !== turno) return false;
-    if (!termino) return true;
-    return (
-      String(r.ordenNo || "").toLowerCase().includes(termino) ||
-      String(r.cliente || "").toLowerCase().includes(termino) ||
-      String(r.inspectorNombre || "").toLowerCase().includes(termino)
-    );
-  });
-}
-
-function registrosFiltrados() {
-  const registros = registrosSinResultado();
-  if (!estado.resultado) return registros;
-  return registros.filter((r) => Boolean(r.limpiezaSanitizacion) === (estado.resultado === "si"));
-}
-
-btnCargarMas.addEventListener("click", () => {
-  estado.visibles += POR_PAGINA;
-  render();
-});
-
-btnPaginaAnterior.addEventListener("click", () => { estado.pagina -= 1; render(); });
-btnPaginaSiguiente.addEventListener("click", () => { estado.pagina += 1; render(); });
-
+let filasAntes = 0;
 let esperaTamano = null;
 window.addEventListener("resize", () => {
   clearTimeout(esperaTamano);
-  esperaTamano = setTimeout(() => { if (!estado.detalleId && !estado.cargando) render(); }, 150);
+  esperaTamano = setTimeout(() => {
+    if (estado.detalleId || estado.cargando || !estado.iniciada) return;
+    // Se mantiene a la vista el primer registro de la página actual.
+    if (filasAntes) estado.pagina = Math.floor((estado.pagina * filasAntes) / filasQueCaben());
+    completarPagina();
+  }, 150);
 });
+
+/* ---------------------------------------------------------
+   Búsqueda: primero se sugiere (catálogo de clientes, inspectores) y al
+   elegir se hace UNA consulta exacta. Escribir no consulta liberaciones.
+   --------------------------------------------------------- */
+
+const nombres = { clientes: new Set(), inspectores: new Map(), catalogo: null, pedidos: null };
+
+const sinTildes = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+/** Los clientes e inspectores de lo ya leído también sirven para sugerir. */
+function recordarNombres(registros) {
+  registros.forEach((r) => {
+    if (r.cliente) nombres.clientes.add(r.cliente);
+    if (r.inspectorUid && r.inspectorNombre) nombres.inspectores.set(r.inspectorUid, r.inspectorNombre);
+  });
+}
+
+/** Se pide una sola vez, al empezar a buscar: 1 documento de catálogo (y los usuarios, si es gestión). */
+function pedirNombres() {
+  if (nombres.pedidos) return nombres.pedidos;
+  nombres.inspectores.set(estado.usuario.uid, estado.perfil.nombre || estado.usuario.email);
+  nombres.pedidos = Promise.all([
+    obtenerCatalogoClientes().then((lista) => {
+      nombres.catalogo = new Set(lista);
+      // Clientes anteriores al catálogo: se agregan al encontrarlos.
+      nombres.clientes.forEach((c) => {
+        if (!nombres.catalogo.has(c)) agregarClienteAlCatalogo(c).catch(() => {});
+      });
+      lista.forEach((c) => nombres.clientes.add(c));
+    }).catch((e) => console.warn("No se pudo leer el catálogo de clientes:", e)),
+    estado.esAdmin
+      ? db.collection("usuarios").get().then((snap) => snap.docs.forEach((d) => {
+          if (d.data().nombre) nombres.inspectores.set(d.id, d.data().nombre);
+        })).catch((e) => console.warn("No se pudo leer la lista de inspectores:", e))
+      : null,
+  ]);
+  return nombres.pedidos;
+}
+
+function opcionesDeBusqueda(texto) {
+  const t = sinTildes(texto);
+  const opciones = [];
+  if (/\d/.test(texto)) {
+    opciones.push({ tipo: "orden", valor: texto, texto, etiqueta: "Orden", detalle: "todos los meses" });
+  }
+  const clientes = [...nombres.clientes].filter((c) => sinTildes(c).includes(t)).sort((a, b) => a.localeCompare(b));
+  clientes.slice(0, 6).forEach((c) => opciones.push({ tipo: "cliente", valor: c, texto: c, etiqueta: "Cliente" }));
+  [...nombres.inspectores].filter(([, n]) => sinTildes(n).includes(t)).slice(0, 4)
+    .forEach(([uid, n]) => opciones.push({ tipo: "inspector", valor: uid, texto: n, etiqueta: "Inspector" }));
+  if (!clientes.length) {
+    const prefijo = texto.toUpperCase();
+    opciones.push({ tipo: "prefijo", valor: prefijo, texto: prefijo, etiqueta: "Cliente que empieza con", detalle: "todos los meses" });
+  }
+  return opciones;
+}
+
+let opciones = [];
+let opcionActiva = 0;
+
+function pintarSugerencias() {
+  const texto = filtroBusqueda.value.trim();
+  const abierta = texto.length >= 2 && document.activeElement === filtroBusqueda && texto !== estado.busqueda?.texto;
+  opciones = abierta ? opcionesDeBusqueda(texto) : [];
+  opcionActiva = Math.min(opcionActiva, Math.max(0, opciones.length - 1));
+  sugerencias.classList.toggle("oculto", !opciones.length);
+  filtroBusqueda.setAttribute("aria-expanded", String(opciones.length > 0));
+  if (opciones.length) filtroBusqueda.setAttribute("aria-activedescendant", `sugerencia-${opcionActiva}`);
+  else filtroBusqueda.removeAttribute("aria-activedescendant");
+  sugerencias.innerHTML = opciones.map((o, i) => `
+    <li id="sugerencia-${i}" role="option" data-i="${i}" aria-selected="${i === opcionActiva}">
+      <small>${o.etiqueta}${o.detalle ? ` · ${o.detalle}` : ""}</small>${escaparHtml(o.texto)}
+    </li>`).join("");
+}
+
+function elegirSugerencia(i) {
+  const opcion = opciones[i];
+  if (!opcion) return;
+  estado.busqueda = opcion;
+  if (esBusquedaGlobal()) estado.resultado = "";
+  filtroBusqueda.value = opcion.texto;
+  pintarSugerencias();
+  consultar();
+}
+
+filtroBusqueda.addEventListener("input", () => {
+  opcionActiva = 0;
+  if (!filtroBusqueda.value.trim() && estado.busqueda) {
+    estado.busqueda = null;
+    consultar();
+  }
+  if (filtroBusqueda.value.trim().length >= 2) pedirNombres().then(pintarSugerencias);
+  pintarSugerencias();
+});
+filtroBusqueda.addEventListener("focus", pintarSugerencias);
+filtroBusqueda.addEventListener("blur", pintarSugerencias);
+filtroBusqueda.addEventListener("keydown", (evento) => {
+  if (!opciones.length) return;
+  if (evento.key === "ArrowDown" || evento.key === "ArrowUp") {
+    evento.preventDefault();
+    opcionActiva = (opcionActiva + (evento.key === "ArrowDown" ? 1 : -1) + opciones.length) % opciones.length;
+    pintarSugerencias();
+  } else if (evento.key === "Enter") {
+    evento.preventDefault();
+    elegirSugerencia(opcionActiva);
+  } else if (evento.key === "Escape") {
+    evento.preventDefault();
+    opciones = [];
+    sugerencias.classList.add("oculto");
+    filtroBusqueda.setAttribute("aria-expanded", "false");
+  }
+});
+// mousedown: se elige antes de que el campo pierda el foco y la lista se cierre.
+sugerencias.addEventListener("mousedown", (evento) => {
+  evento.preventDefault();
+  const li = evento.target.closest("[data-i]");
+  if (li) elegirSugerencia(Number(li.dataset.i));
+});
+
+function hayFiltros() {
+  return Boolean(filtroMaquina.value || filtroTurno.value || estado.busqueda || estado.resultado)
+    || filtroMes.value !== mesActualISO();
+}
 
 /* ---------------------------------------------------------
    Render: lista (celular) + tabla (escritorio) — solo lectura.
@@ -322,27 +502,32 @@ function filasQueCaben() {
   return Math.max(FILAS_MINIMAS, Math.floor((window.innerHeight - barraInferior - pieTabla - inicio) / ALTO_FILA));
 }
 
-function render() {
-  // estado.registrosMes ya viene filtrado (ver aplicarFiltros); aquí solo se
-  // pagina y se pinta.
-  const filtrados = estado.registrosMes;
-  const total = filtrados.length;
-
-  tituloLista.textContent =
-    `${total} ${total === 1 ? "liberación" : "liberaciones"} en ${nombreMes(estado.mesCargado || mesActualISO())}`;
+/** Título, botón de limpiar y conteos por resultado. */
+function pintarResumen() {
+  const total = totalLista();
+  const cantidad = total === null ? "Liberaciones" : `${total} ${total === 1 ? "liberación" : "liberaciones"}`;
+  const { tipo, texto } = estado.busqueda || {};
+  tituloLista.textContent = tipo === "orden" ? `${cantidad} con orden ${texto}, en todos los meses`
+    : tipo === "prefijo" ? `${cantidad} de clientes que empiezan con ${texto}, en todos los meses`
+    : `${cantidad} en ${nombreMes(filtroMes.value || mesActualISO())}`;
   btnLimpiarFiltros.classList.toggle("oculto", !hayFiltros());
 
-  const base = registrosSinResultado();
-  const cumplen = base.filter((r) => r.limpiezaSanitizacion).length;
+  filtroResultado.classList.toggle("oculto", esBusquedaGlobal());
   filtroResultado.querySelectorAll("[data-resultado]").forEach((boton) => {
     boton.setAttribute("aria-pressed", String(boton.dataset.resultado === estado.resultado));
   });
-  filtroResultado.querySelector('[data-resultado="si"] b').textContent = cumplen;
-  filtroResultado.querySelector('[data-resultado="no"] b').textContent = base.length - cumplen;
+  const hay = estado.total !== null;
+  filtroResultado.querySelector('[data-resultado="si"] b').textContent = hay ? estado.total - estado.conNo : "";
+  filtroResultado.querySelector('[data-resultado="no"] b').textContent = hay ? estado.conNo : "";
+}
 
-  if (total === 0) {
-    const mensaje = estado.registrosDelMes.length
-      ? "Ninguna liberación coincide con los filtros."
+function render() {
+  pintarResumen();
+  const registros = estado.registros;
+
+  if (registros.length === 0) {
+    const mensaje = estado.busqueda || estado.resultado || filtroMaquina.value || filtroTurno.value
+      ? "Ninguna liberación coincide con la búsqueda."
       : "No hay liberaciones en este mes.";
     listaTarjetas.innerHTML = `<p class="estado-vacio">${mensaje}</p>`;
     cuerpoTabla.innerHTML = `<tr><td colspan="8" class="hist__vacio">${mensaje}</td></tr>`;
@@ -351,18 +536,22 @@ function render() {
     return;
   }
 
-  listaTarjetas.innerHTML = filtrados.slice(0, estado.visibles).map(filaMovilHtml).join("");
-  btnCargarMas.classList.toggle("oculto", estado.visibles >= total);
+  const total = totalLista();
+  const quedan = estado.hayMas && (total === null || registros.length < total);
+  listaTarjetas.innerHTML = registros.map(filaMovilHtml).join("");
+  btnCargarMas.classList.toggle("oculto", !quedan);
 
   const porPagina = filasQueCaben();
-  const ultima = Math.ceil(total / porPagina) - 1;
-  estado.pagina = Math.min(Math.max(estado.pagina, 0), ultima);
+  filasAntes = porPagina;
+  estado.pagina = Math.min(Math.max(estado.pagina, 0), Math.ceil(registros.length / porPagina) - 1);
   const desde = estado.pagina * porPagina;
-  cuerpoTabla.innerHTML = filtrados.slice(desde, desde + porPagina).map(filaTablaHtml).join("");
-  paginas.classList.toggle("oculto", ultima === 0);
-  paginasTexto.textContent = `${desde + 1}–${Math.min(desde + porPagina, total)} de ${total}`;
+  const hasta = Math.min(desde + porPagina, registros.length);
+  cuerpoTabla.innerHTML = registros.slice(desde, hasta).map(filaTablaHtml).join("");
+  const haySiguiente = hasta < registros.length || quedan;
+  paginas.classList.toggle("oculto", estado.pagina === 0 && !haySiguiente);
+  paginasTexto.textContent = `${desde + 1}–${hasta}${total === null ? "" : ` de ${total}`}`;
   btnPaginaAnterior.disabled = estado.pagina === 0;
-  btnPaginaSiguiente.disabled = estado.pagina === ultima;
+  btnPaginaSiguiente.disabled = !haySiguiente;
 
   vincularAcciones();
 }
@@ -460,7 +649,7 @@ let scrollLista = 0;
  * y compactos) y las acciones en la barra de arriba, siempre a la vista.
  */
 function abrirDetalle(id) {
-  const registro = estado.registrosDelMes.find((r) => r.id === id);
+  const registro = registroPorId(id);
   if (!registro) return;
   if (!estado.detalleId) scrollLista = window.scrollY;
   estado.detalleId = id;
@@ -518,7 +707,9 @@ function cerrarDetalle() {
   estado.detalleId = null;
   vistaDetalle.classList.add("oculto");
   vistaLista.classList.remove("oculto");
-  render(); // con la lista a la vista ya se puede medir cuántas filas caben
+  // Con la lista a la vista ya se puede medir cuántas filas caben.
+  if (estado.iniciada) completarPagina();
+  else consultar();
   window.scrollTo(0, scrollLista);
   if (idEnUrl()) history.pushState(null, "", "historial.html");
 }
@@ -575,7 +766,7 @@ function editandoTodoEnSi() {
 }
 
 function abrirModalEditar(id) {
-  const registro = estado.registrosDelMes.find((r) => r.id === id);
+  const registro = registroPorId(id);
   if (!registro) return;
   if (!puedeEditar(registro)) {
     mostrarToast("Solo puedes corregir tus propios registros.", "error");
@@ -632,16 +823,13 @@ btnGuardarEdicion.addEventListener("click", async () => {
   try {
     await db.collection("liberaciones").doc(estado.editandoId).update(cambios);
 
-    // Refleja el cambio en memoria sin recargar toda la lista, para no
-    // perder la posición de paginación en la que estaba el inspector.
-    const registro = estado.registrosDelMes.find((r) => r.id === estado.editandoId);
+    // Refleja el cambio en memoria sin volver a consultar la lista.
+    const registro = registroPorId(estado.editandoId);
     if (registro) {
       Object.assign(registro, cambios, { editadoEn: { toDate: () => new Date() } });
     }
-    // Recalcula la vista filtrada (máquina/turno/búsqueda) sin tocar
-    // Firestore ni reiniciar la paginación en la que estaba el inspector.
-    estado.registrosMes = registrosFiltrados();
-    render();
+    mesDeRespaldo = null;
+    if (estado.iniciada) contar(); // un SÍ/NO corregido cambia los conteos
     if (estado.detalleId === estado.editandoId) abrirDetalle(estado.editandoId);
 
     mostrarToast("Liberación corregida.", "exito");
@@ -661,7 +849,7 @@ btnGuardarEdicion.addEventListener("click", async () => {
 
 async function eliminarRegistro(id) {
   if (!estado.esAdmin) return;
-  const registro = estado.registrosDelMes.find((r) => r.id === id);
+  const registro = registroPorId(id);
   if (!registro) return;
 
   const confirmado = confirm(
@@ -690,10 +878,14 @@ async function eliminarRegistro(id) {
       console.warn("Sin permiso para registrosEliminados; se borra sin dejar copia.", errorLote);
       await referencia.delete();
     }
-    estado.registrosDelMes = estado.registrosDelMes.filter((r) => r.id !== id);
-    estado.registrosMes = registrosFiltrados();
+    estado.registros = estado.registros.filter((r) => r.id !== id);
+    if (estado.suelto?.id === id) estado.suelto = null;
+    mesDeRespaldo = null;
+    if (estado.total !== null) {
+      estado.total -= 1;
+      if (!registro.limpiezaSanitizacion) estado.conNo -= 1;
+    }
     if (estado.detalleId === id) cerrarDetalle();
-    render();
     mostrarToast("Registro eliminado.", "exito");
   } catch (error) {
     console.error("Error al eliminar:", error);
