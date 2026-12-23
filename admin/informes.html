@@ -148,9 +148,9 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="../js/config.js"></script>
 <script src="../js/firebase-init.js"></script>
-<script src="../js/auth.js"></script>
-<script src="../js/reportes.js"></script>
-<script src="../js/dashboard.js"></script>
+<script src="../js/auth.js?v=20261223_02"></script>
+<script src="../js/reportes.js?v=20261223_02"></script>
+<script src="../js/dashboard.js?v=20261223_02"></script>
 <script src="../js/export.js"></script>
 <script>
 let perfilAdmin = null;
@@ -234,7 +234,7 @@ async function cargarSemana() {
   const tbody = document.getElementById("tabla-zonas-semana");
   const maximo = filas.length ? filas[0][1] : 1;
   tbody.innerHTML = filas.length
-    ? filas.map(([zona, cant]) => `<tr><td>${zona}</td><td><div class="ab-celda-barra"><span class="ab-barra"><i style="width:${Math.max(4, Math.round((cant / maximo) * 100))}%"></i></span><strong>${cant}</strong></div></td></tr>`).join("")
+    ? filas.map(([zona, cant]) => `<tr><td>${escHtml(zona)}</td><td><div class="ab-celda-barra"><span class="ab-barra"><i style="width:${Math.max(4, Math.round((cant / maximo) * 100))}%"></i></span><strong>${cant}</strong></div></td></tr>`).join("")
     : `<tr><td colspan="2">Sin datos en esta semana.</td></tr>`;
 
   actualizarBorradorCorreo();

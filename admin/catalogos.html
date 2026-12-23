@@ -291,8 +291,8 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="../js/config.js"></script>
 <script src="../js/firebase-init.js"></script>
-<script src="../js/auth.js"></script>
-<script src="../js/reportes.js"></script>
+<script src="../js/auth.js?v=20261223_02"></script>
+<script src="../js/reportes.js?v=20261223_02"></script>
 <script src="../js/cloudinary.js"></script>
 <script src="../js/catalogos.js"></script>
 <script>
@@ -1057,17 +1057,20 @@ document.getElementById("btn-crear-categoria").addEventListener("click", async (
   document.getElementById("nueva-categoria").value = "";
 });
 
+/** Valor seguro como argumento dentro de un onclick="…". */
+const argHtml = (valor) => escHtml(JSON.stringify(String(valor ?? "")));
+
 function renderizarTablaSimple(idTabla, lista, tipo) {
   const tbody = document.querySelector("#" + idTabla + " tbody");
   tbody.innerHTML = lista.map((item) => `
     <tr>
-      <td data-etiqueta="Nombre">${item.nombre}</td>
+      <td data-etiqueta="Nombre">${escHtml(item.nombre)}</td>
       <td data-etiqueta="Origen">${item.origenInspector ? "Inspector" : "Admin"}</td>
       <td data-etiqueta="Estado">${item.activo === false ? "Inactiva" : "Activa"}</td>
       <td data-etiqueta="Acciones"><div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
-        <button class="btn btn-secundario btn-pequeno" onclick="renombrarPrompt('${tipo}','${item.id}','${item.nombre.replace(/'/g, "\\'")}')">Renombrar</button>
-        <button class="btn btn-secundario btn-pequeno" onclick="abrirFusion('${tipo}','${item.id}','${item.nombre.replace(/'/g, "\\'")}')">Fusionar</button>
-        <button class="btn btn-peligro btn-pequeno" onclick="toggleActivo('${tipo}','${item.id}',${item.activo === false})">${item.activo === false ? "Reactivar" : "Desactivar"}</button>
+        <button class="btn btn-secundario btn-pequeno" onclick="renombrarPrompt('${tipo}',${argHtml(item.id)},${argHtml(item.nombre)})">Renombrar</button>
+        <button class="btn btn-secundario btn-pequeno" onclick="abrirFusion('${tipo}',${argHtml(item.id)},${argHtml(item.nombre)})">Fusionar</button>
+        <button class="btn btn-peligro btn-pequeno" onclick="toggleActivo('${tipo}',${argHtml(item.id)},${item.activo === false})">${item.activo === false ? "Reactivar" : "Desactivar"}</button>
       </div></td>
     </tr>`).join("");
 }
@@ -1095,7 +1098,7 @@ function abrirFusion(tipo, id, nombre) {
   document.getElementById("fusion-origen-nombre").textContent = nombre;
   const lista = cachePorTipo(tipo);
   const select = document.getElementById("fusion-destino");
-  select.innerHTML = lista.filter((x) => x.id !== id && x.activo !== false).map((x) => `<option value="${x.id}">${x.nombre}</option>`).join("");
+  select.innerHTML = lista.filter((x) => x.id !== id && x.activo !== false).map((x) => `<option value="${escHtml(x.id)}">${escHtml(x.nombre)}</option>`).join("");
   document.getElementById("modal-fusion").style.display = "flex";
 }
 document.getElementById("cerrar-modal-fusion").addEventListener("click", () => document.getElementById("modal-fusion").style.display = "none");
@@ -1126,11 +1129,11 @@ async function cargarUsuarios() {
   const tbody = document.querySelector("#tabla-usuarios tbody");
   tbody.innerHTML = usuariosFiltrados.map((u) => `
     <tr>
-      <td data-etiqueta="Nombre">${u.nombre || "-"}</td>
-      <td data-etiqueta="Correo">${u.correo}</td>
-      <td data-etiqueta="Rol">${u.rol}</td>
-      <td data-etiqueta="Puesto">${u.puesto || "-"}</td>
-      <td data-etiqueta="Turno">${u.turno || "Sin asignar"}</td>
+      <td data-etiqueta="Nombre">${escHtml(u.nombre || "-")}</td>
+      <td data-etiqueta="Correo">${escHtml(u.correo)}</td>
+      <td data-etiqueta="Rol">${escHtml(u.rol)}</td>
+      <td data-etiqueta="Puesto">${escHtml(u.puesto || "-")}</td>
+      <td data-etiqueta="Turno">${escHtml(u.turno || "Sin asignar")}</td>
       <td data-etiqueta="Estado">${u.activo === false ? "Inactivo" : "Activo"}</td>
       <td data-etiqueta="Acciones">
         <div style="display:flex; gap:6px; flex-wrap:wrap;">

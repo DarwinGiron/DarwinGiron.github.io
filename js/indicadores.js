@@ -63,9 +63,7 @@ const SECCIONES_BPM_BASE = {
 // ---------------------------------------------------------------------------
 // UTILIDADES
 // ---------------------------------------------------------------------------
-function escHtml(texto) {
-  return String(texto ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-}
+// escHtml() vive en reportes.js, que siempre se carga antes que este archivo.
 
 /** Fecha local (no UTC) como "aaaa-mm-dd". */
 function fechaISOLocal(fecha) {

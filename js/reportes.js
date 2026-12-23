@@ -700,6 +700,12 @@ function puntoPlanoAGPS(punto, corners) {
 // ---------------------------------------------------------------------------
 // UTILIDADES DE FORMATO
 // ---------------------------------------------------------------------------
+/** Todo texto que escriba una persona pasa por aquí antes de ir a innerHTML:
+ * sin esto, un reporte con etiquetas HTML se ejecutaría en la pantalla de quien lo abre. */
+function escHtml(texto) {
+  return String(texto ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
 function formatearFechaHora(timestamp) {
   if (!timestamp) return "";
   // Normalmente llega un Timestamp de Firestore, pero un registro viejo o
@@ -853,7 +859,7 @@ function renderizarCampanaAdmin(reportes) {
   const visibles = reportes.slice(0, 8);
   panel.innerHTML = visibles.map((r) => `
     <a class="campana-item" href="/hub/reportes/index.html?ver=${encodeURIComponent(r.id)}">
-      <p>Nuevo reporte de <strong>${r.zona}</strong> (${r.inspectorNombre || "Inspector"}) del día ${formatearFechaHora(r.fechaHora)}.</p>
+      <p>Nuevo reporte de <strong>${escHtml(r.zona)}</strong> (${escHtml(r.inspectorNombre || "Inspector")}) del día ${formatearFechaHora(r.fechaHora)}.</p>
     </a>
   `).join("") + (n > visibles.length ? `<p class="ayuda" style="padding:8px 14px; margin:0;">y más pendientes en Validación...</p>` : "");
 }
@@ -873,8 +879,8 @@ function renderizarCampanaInspector(reportes) {
     return;
   }
   panel.innerHTML = reportes.map((r) => `
-    <button type="button" class="campana-item" data-id="${r.id}">
-      <p>${(r.ultimoCambioAdmin?.nombre || "El coordinador SGI")} modificó el reporte de <strong>${r.zona}</strong> del día ${formatearFechaHora(r.fechaHora)}.</p>
+    <button type="button" class="campana-item" data-id="${escHtml(r.id)}">
+      <p>${escHtml(r.ultimoCambioAdmin?.nombre || "El coordinador SGI")} modificó el reporte de <strong>${escHtml(r.zona)}</strong> del día ${formatearFechaHora(r.fechaHora)}.</p>
     </button>
   `).join("");
   panel.querySelectorAll(".campana-item[data-id]").forEach((btn) => {
@@ -898,7 +904,7 @@ let idRetroalimentacionActual = null;
 
 function correccionInline(reporte, etiqueta) {
   const campo = reporte.ultimoCambioAdmin?.campos?.find((c) => c.etiqueta === etiqueta && c.cambio);
-  return campo ? ` <span class="etiqueta-correccion">→ ${campo.despues}</span>` : "";
+  return campo ? ` <span class="etiqueta-correccion">→ ${escHtml(campo.despues)}</span>` : "";
 }
 
 function asegurarModalRetroalimentacion() {
@@ -950,16 +956,16 @@ function abrirModalRetroalimentacion(reporte) {
   document.getElementById("titulo-modal-retro").textContent = `${reporte.zona} — ${reporte.proceso}`;
   document.getElementById("cuerpo-modal-retro").innerHTML = `
     <div class="fotos-grid" style="grid-template-columns:repeat(${(reporte.fotos || []).length || 1},1fr); margin-bottom:14px;">
-      ${(reporte.fotos || []).map((f) => `<div class="foto-miniatura"><img src="${f}"></div>`).join("")}
+      ${(reporte.fotos || []).map((f) => `<div class="foto-miniatura"><img src="${escHtml(f)}"></div>`).join("")}
     </div>
-    <p><strong>Fecha:</strong> ${formatearFechaHora(reporte.fechaHora)}${reporte.turno ? " · " + reporte.turno : ""}${correccionInline(reporte, "Turno")}</p>
-    <p><strong>Zona:</strong> ${reporte.zona}${correccionInline(reporte, "Zona")}</p>
-    <p><strong>Proceso:</strong> ${reporte.proceso}${correccionInline(reporte, "Proceso")}</p>
-    <p><strong>Descripción:</strong> ${reporte.descripcion}</p>
-    <p><strong>Categoría:</strong> ${textoCategoria(reporte)}${correccionInline(reporte, "Categoría")}</p>
-    ${reporte.gravedad ? `<p><strong>Gravedad:</strong> <span class="etiqueta-gravedad ${claseGravedad(reporte.gravedad)}">${reporte.gravedad}</span></p>` : ""}
+    <p><strong>Fecha:</strong> ${formatearFechaHora(reporte.fechaHora)}${reporte.turno ? " · " + escHtml(reporte.turno) : ""}${correccionInline(reporte, "Turno")}</p>
+    <p><strong>Zona:</strong> ${escHtml(reporte.zona)}${correccionInline(reporte, "Zona")}</p>
+    <p><strong>Proceso:</strong> ${escHtml(reporte.proceso)}${correccionInline(reporte, "Proceso")}</p>
+    <p><strong>Descripción:</strong> ${escHtml(reporte.descripcion)}</p>
+    <p><strong>Categoría:</strong> ${escHtml(textoCategoria(reporte))}${correccionInline(reporte, "Categoría")}</p>
+    ${reporte.gravedad ? `<p><strong>Gravedad:</strong> <span class="etiqueta-gravedad ${claseGravedad(reporte.gravedad)}">${escHtml(reporte.gravedad)}</span></p>` : ""}
     ${reporte.ultimoCambioAdmin?.ubicacionCorregida ? `<p class="aviso aviso-advertencia">El coordinador también corrigió la ubicación (GPS/plano).</p>` : ""}
-    ${reporte.ultimoCambioAdmin?.mensaje ? `<p class="aviso aviso-info"><strong>Comentario del coordinador:</strong> ${reporte.ultimoCambioAdmin.mensaje}</p>` : ""}
+    ${reporte.ultimoCambioAdmin?.mensaje ? `<p class="aviso aviso-info"><strong>Comentario del coordinador:</strong> ${escHtml(reporte.ultimoCambioAdmin.mensaje)}</p>` : ""}
   `;
   document.getElementById("modal-retroalimentacion").style.display = "flex";
 }
@@ -994,19 +1000,19 @@ function renderizarListaReportes(reportesPropios, alClic, mensajeVacio = "Todav�
     // Cuando la lista trae reportes de todo el equipo hay que decir de quién
     // es cada uno; en la lista propia sobraría.
     const autor = mostrarInspector && r.inspectorNombre
-      ? `<div class="meta"><p>${r.inspectorNombre}</p></div>` : "";
+      ? `<div class="meta"><p>${escHtml(r.inspectorNombre)}</p></div>` : "";
     return `
-      <div class="tarjeta tarjeta-reporte" data-id="${r.id}" style="cursor:pointer;">
+      <div class="tarjeta tarjeta-reporte" data-id="${escHtml(r.id)}" style="cursor:pointer;">
         <div class="foto-portada">
-          ${r.fotos && r.fotos[0] ? `<img src="${r.fotos[0]}">` : ""}
-          ${r.gravedad ? `<span class="etiqueta-gravedad ${claseGravedad(r.gravedad)}">${r.gravedad}</span>` : ""}
+          ${r.fotos && r.fotos[0] ? `<img src="${escHtml(r.fotos[0])}">` : ""}
+          ${r.gravedad ? `<span class="etiqueta-gravedad ${claseGravedad(r.gravedad)}">${escHtml(r.gravedad)}</span>` : ""}
         </div>
         <div class="cuerpo">
-          <h3>${r.zona} — ${r.proceso}</h3>
-          <p>${(r.descripcion || "").slice(0, 90)}${r.descripcion && r.descripcion.length > 90 ? "..." : ""}</p>
+          <h3>${escHtml(r.zona)} — ${escHtml(r.proceso)}</h3>
+          <p>${escHtml((r.descripcion || "").slice(0, 90))}${r.descripcion && r.descripcion.length > 90 ? "..." : ""}</p>
           ${autor}
-          <div class="meta"><p>${formatearFechaHora(r.fechaHora)}${r.turno ? " · " + r.turno : ""}</p></div>
-          <div class="meta"><span class="etiqueta-hallazgo ${estadoHallazgo}">${ETIQUETAS_ESTADO_HALLAZGO[estadoHallazgo]}</span></div>
+          <div class="meta"><p>${formatearFechaHora(r.fechaHora)}${r.turno ? " · " + escHtml(r.turno) : ""}</p></div>
+          <div class="meta"><span class="etiqueta-hallazgo ${escHtml(estadoHallazgo)}">${ETIQUETAS_ESTADO_HALLAZGO[estadoHallazgo] || "Abierto"}</span></div>
         </div>
       </div>
     `;

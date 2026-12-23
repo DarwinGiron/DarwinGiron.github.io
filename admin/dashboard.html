@@ -207,10 +207,10 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 <script src="../js/config.js"></script>
 <script src="../js/firebase-init.js"></script>
-<script src="../js/auth.js"></script>
-<script src="../js/reportes.js"></script>
-<script src="../js/dashboard.js"></script>
-<script src="../js/indicadores.js"></script>
+<script src="../js/auth.js?v=20261223_02"></script>
+<script src="../js/reportes.js?v=20261223_02"></script>
+<script src="../js/dashboard.js?v=20261223_02"></script>
+<script src="../js/indicadores.js?v=20261223_02"></script>
 <script src="../js/exportar-excel.js"></script>
 <script>
 // Gráficas con la tipografía y grises del estilo del Dashboard (dashboard.js
@@ -380,16 +380,16 @@ async function cargarDatosYRenderizar() {
     reincidencia.total ? `${reincidencia.reincidentes} de ${reincidencia.total} combinaciones zona/proceso/categoría` : "Sin datos";
 
   renderizarTablaTop("tabla-abiertos-criticos", calcularHallazgosAbiertosCriticos(todos), (r) => `
-    <td>${r.zona}</td><td>${r.proceso}</td>
-    <td><span class="etiqueta-gravedad ${claseGravedad(r.gravedad)}">${r.gravedad}</span></td>
+    <td>${escHtml(r.zona)}</td><td>${escHtml(r.proceso)}</td>
+    <td><span class="etiqueta-gravedad ${claseGravedad(r.gravedad)}">${escHtml(r.gravedad)}</span></td>
     <td><span class="etiqueta-gravedad ${claseAntiguedad(r.diasAbierto)}">${r.diasAbierto} día(s)</span></td>
-    <td>${r.inspectorNombre || "-"}</td>`, 5, "Sin hallazgos críticos/mayores abiertos en el período. 🎉");
+    <td>${escHtml(r.inspectorNombre || "-")}</td>`, 5, "Sin hallazgos críticos/mayores abiertos en el período. 🎉");
 
   renderizarTablaTop("tabla-repetitivos", calcularTopRepetitivos(validados), (g) => `
-    <td>${g.zona}</td><td>${g.proceso}</td><td>${g.categoria}</td><td>${g.cantidad}</td>`);
+    <td>${escHtml(g.zona)}</td><td>${escHtml(g.proceso)}</td><td>${escHtml(g.categoria)}</td><td>${g.cantidad}</td>`);
 
   renderizarTablaTop("tabla-riesgo", calcularTopRiesgo(validados), (g) => `
-    <td>${g.zona}</td><td>${g.proceso}</td><td><span class="etiqueta-gravedad ${claseGravedad(g.gravedadMax)}">${g.gravedadMax || "-"}</span></td><td>${g.cantidad}</td>`);
+    <td>${escHtml(g.zona)}</td><td>${escHtml(g.proceso)}</td><td><span class="etiqueta-gravedad ${claseGravedad(g.gravedadMax)}">${escHtml(g.gravedadMax || "-")}</span></td><td>${g.cantidad}</td>`);
 
   renderizarGraficaGravedadPorSemana("grafica-gravedad-semana", calcularGravedadPorSemana(validados));
 
@@ -439,12 +439,12 @@ function mostrarDetalleUbicacion(nombreZona, reportesDeAqui) {
   contenido.innerHTML = reportesDeAqui.map((r) => `
     <div class="tarjeta" style="box-shadow:none; border:1px solid var(--color-borde);">
       <div class="fotos-grid" style="grid-template-columns:repeat(${r.fotos.length || 1},1fr);">
-        ${(r.fotos || []).map((f) => `<div class="foto-miniatura"><img src="${f}"></div>`).join("")}
+        ${(r.fotos || []).map((f) => `<div class="foto-miniatura"><img src="${escHtml(f)}"></div>`).join("")}
       </div>
-      <p><strong>${r.proceso}</strong> · ${formatearFechaHora(r.fechaHora)}</p>
-      <p>${r.descripcion}</p>
-      <p>${textoCategoria(r)} ${r.gravedad ? `<span class="etiqueta-gravedad ${claseGravedad(r.gravedad)}">${r.gravedad}</span>` : ""}</p>
-      <p><svg class="icono icono-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> ${r.inspectorNombre}</p>
+      <p><strong>${escHtml(r.proceso)}</strong> · ${formatearFechaHora(r.fechaHora)}</p>
+      <p>${escHtml(r.descripcion)}</p>
+      <p>${escHtml(textoCategoria(r))} ${r.gravedad ? `<span class="etiqueta-gravedad ${claseGravedad(r.gravedad)}">${escHtml(r.gravedad)}</span>` : ""}</p>
+      <p><svg class="icono icono-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> ${escHtml(r.inspectorNombre)}</p>
     </div>
   `).join("");
   document.getElementById("modal-fondo").style.display = "flex";

@@ -349,7 +349,7 @@ function pintarPinesLeaflet(validados, onClicPin) {
     const marcador = L.circleMarker([r.gps.lat, r.gps.lng], {
       radius: 8, color: "#333", weight: 1, fillColor: colorPeso, fillOpacity: 0.85
     }).addTo(capaMarcadoresLeaflet);
-    marcador.bindPopup(`<strong>${r.zona}</strong> - ${r.proceso}<br>${r.gravedad || ""}<br>${(r.descripcion || "").slice(0, 80)}`);
+    marcador.bindPopup(`<strong>${escHtml(r.zona)}</strong> - ${escHtml(r.proceso)}<br>${escHtml(r.gravedad)}<br>${escHtml((r.descripcion || "").slice(0, 80))}`);
     marcador.on("click", () => onClicPin(r));
     bounds.push([r.gps.lat, r.gps.lng]);
   });

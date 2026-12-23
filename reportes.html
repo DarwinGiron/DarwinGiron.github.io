@@ -78,8 +78,8 @@
 <script src="/js/medidor-lecturas.js"></script>
 <script src="js/config.js"></script>
 <script src="js/firebase-init.js"></script>
-<script src="js/auth.js"></script>
-<script src="js/reportes.js"></script>
+<script src="js/auth.js?v=20261223_02"></script>
+<script src="js/reportes.js?v=20261223_02"></script>
 <script>
 let usuarioActual = null;
 let reporteModalActualId = null;
@@ -300,17 +300,17 @@ function abrirModalReporte(reporte) {
   document.getElementById("titulo-modal-reporte-inspector").textContent = `${reporte.zona} — ${reporte.proceso}`;
   document.getElementById("cuerpo-modal-reporte-inspector").innerHTML = `
     <div class="fotos-grid" style="grid-template-columns:repeat(${(reporte.fotos || []).length || 1},1fr); margin-bottom:14px;">
-      ${(reporte.fotos || []).map((f) => `<div class="foto-miniatura"><img src="${f}"></div>`).join("")}
+      ${(reporte.fotos || []).map((f) => `<div class="foto-miniatura"><img src="${escHtml(f)}"></div>`).join("")}
     </div>
-    <p><strong>Fecha:</strong> ${formatearFechaHora(reporte.fechaHora)}${reporte.turno ? " · " + reporte.turno : ""}${correccionInline(reporte, "Turno")}</p>
-    <p><strong>Zona:</strong> ${reporte.zona}${correccionInline(reporte, "Zona")}</p>
-    <p><strong>Proceso:</strong> ${reporte.proceso}${correccionInline(reporte, "Proceso")}</p>
-    <p><strong>Descripción:</strong> ${reporte.descripcion}</p>
-    <p><strong>Categoría:</strong> ${textoCategoria(reporte)}${correccionInline(reporte, "Categoría")}</p>
+    <p><strong>Fecha:</strong> ${formatearFechaHora(reporte.fechaHora)}${reporte.turno ? " · " + escHtml(reporte.turno) : ""}${correccionInline(reporte, "Turno")}</p>
+    <p><strong>Zona:</strong> ${escHtml(reporte.zona)}${correccionInline(reporte, "Zona")}</p>
+    <p><strong>Proceso:</strong> ${escHtml(reporte.proceso)}${correccionInline(reporte, "Proceso")}</p>
+    <p><strong>Descripción:</strong> ${escHtml(reporte.descripcion)}</p>
+    <p><strong>Categoría:</strong> ${escHtml(textoCategoria(reporte))}${correccionInline(reporte, "Categoría")}</p>
     <p><strong>Validación del coordinador:</strong> ${reporte.estado === "validado" ? "Ya revisado" : "Pendiente de revisar"}</p>
-    ${reporte.gravedad ? `<p><strong>Gravedad:</strong> <span class="etiqueta-gravedad ${claseGravedad(reporte.gravedad)}">${reporte.gravedad}</span></p>` : ""}
+    ${reporte.gravedad ? `<p><strong>Gravedad:</strong> <span class="etiqueta-gravedad ${claseGravedad(reporte.gravedad)}">${escHtml(reporte.gravedad)}</span></p>` : ""}
     ${reporte.ultimoCambioAdmin?.ubicacionCorregida ? `<p class="aviso aviso-advertencia">El coordinador también corrigió la ubicación (GPS/plano).</p>` : ""}
-    ${reporte.ultimoCambioAdmin?.mensaje ? `<p class="aviso aviso-info"><strong>Comentario del coordinador:</strong> ${reporte.ultimoCambioAdmin.mensaje}</p>` : ""}
+    ${reporte.ultimoCambioAdmin?.mensaje ? `<p class="aviso aviso-info"><strong>Comentario del coordinador:</strong> ${escHtml(reporte.ultimoCambioAdmin.mensaje)}</p>` : ""}
     <div class="campo">
       <label for="sel-estado-hallazgo">Estado del hallazgo (seguimiento propio)</label>
       <select id="sel-estado-hallazgo">
