@@ -12,21 +12,18 @@
 
 import { protegerPagina, cerrarSesion, esRolDeGestion, etiquetaRol } from "./auth.js";
 import { db } from "./firebase-config.js";
-import { eliminarConRegistro } from "./firestore.js";
+import { eliminarConRegistro, listarUsuarios } from "./firestore.js";
+import { crearLista, crearBuscador, crearNavegacion, sinTildes, fechaLista } from "./lista-paginada.js";
+import {
+  crearConsultaContenedores, contarContenedores, todosLosContenedores, cumpleContenedor,
+} from "./consultas-historial.js";
 import {
   collection,
   doc,
   getDoc,
-  getDocs,
   addDoc,
   updateDoc,
-  deleteDoc,
-  query,
-  where,
-  orderBy,
-  limit,
   serverTimestamp,
-  Timestamp,
 } from "/hub/js/firestore-medido.js";
 import {
   fechaHoyISO,
@@ -34,6 +31,8 @@ import {
   mostrarToast,
   escaparHtml,
   iniciales,
+  formatearPlaca,
+  ICONOS,
 } from "./utils.js";
 import { ZONAS, ZONA_CABINA, idItem } from "./transporte-datos.js";
 import { montarVisor3DDetalle, limpiarVisor3DDetalle } from "./furgon-visor-detalle.js?v=20260911_01";
@@ -65,7 +64,6 @@ const contenedorCabina = document.getElementById("contenedor-cabina");
 const diagramaFurgon = document.getElementById("diagrama-furgon");
 const btnGuardar = document.getElementById("btn-guardar-transporte");
 
-const listaVerificaciones = document.getElementById("lista-verificaciones-transporte");
 const vistaLista = document.getElementById("vista-lista");
 const vistaDetalle = document.getElementById("vista-detalle");
 const detalleContenido = document.getElementById("detalle-contenido-transporte");
@@ -102,7 +100,7 @@ protegerPagina({}, async ({ user, perfil }) => {
     if (idEditar) await cargarParaEditar(idEditar);
   }
 
-  if (listaVerificaciones) {
+  if (btnDescargarTransporte) {
     inicializarHistorial();
   }
 });
@@ -520,7 +518,6 @@ function inicializarFormulario() {
           editadoPor: usuarioActual.uid,
           editadoEn: serverTimestamp(),
         });
-        limpiarCacheTransporte();
         mostrarToast("Verificación de transporte actualizada.", "exito");
         setTimeout(() => { window.location.href = `/hub/verificacion-transporte/historial.html?ver=${editandoId}`; }, 1000);
       } else {
@@ -530,7 +527,6 @@ function inicializarFormulario() {
           inspectorNombre: perfilActual.nombre || usuarioActual.email,
           fechaCreacion: serverTimestamp(),
         });
-        limpiarCacheTransporte();
         mostrarToast("Verificación de transporte guardada exitosamente.", "exito");
         setTimeout(() => { window.location.href = "/hub/verificacion-transporte/historial.html"; }, 1000);
       }
@@ -546,62 +542,9 @@ function inicializarFormulario() {
 /* ---------------------------------------------------------
    Historial, validación de liberación y exportación
    --------------------------------------------------------- */
-const POR_PAGINA_TRANSPORTE = 20;
 const filtroFechaDesde = document.getElementById("filtro-fecha-desde");
 const filtroFechaHasta = document.getElementById("filtro-fecha-hasta");
-const filtroEstadoTransporte = document.getElementById("filtro-estado-transporte");
-const filtroBusquedaTransporte = document.getElementById("filtro-busqueda-transporte");
 const btnDescargarTransporte = document.getElementById("btn-descargar-transporte");
-const btnCargarMasTransporte = document.getElementById("btn-cargar-mas-transporte");
-const tituloListaTransporte = document.getElementById("titulo-historial-transporte");
-const resumenConteoEstados = document.getElementById("resumen-conteo-estados");
-const filtroMesTransporte = document.getElementById("filtro-mes-transporte");
-
-const estadoLista = {
-  registrosMes: [],
-  visibles: POR_PAGINA_TRANSPORTE,
-};
-
-// ---------------------------------------------------------------------------
-// Caché del rango de fechas en sessionStorage (ver medidor-lecturas.js:
-// esta pantalla fue de las más leídas, 73% de sus consultas con 100+
-// documentos). El filtro de estado y la búsqueda de texto YA se resuelven
-// en el navegador (registrosFiltradosTransporte); lo único que de verdad
-// vuelve a tocar Firestore es cambiar el rango de fechas, así que se cachea
-// por rango exacto (desde+hasta) con una vigencia corta: esta pantalla sí
-// puede cambiar varias veces al día, a diferencia de un catálogo.
-// ---------------------------------------------------------------------------
-const CACHE_PREFIJO_TRANSPORTE = "transporte_hist_";
-const VIGENCIA_CACHE_TRANSPORTE_MS = 4 * 60 * 1000;
-
-function claveCacheTransporte(desde, hasta) {
-  return `${CACHE_PREFIJO_TRANSPORTE}${desde}_${hasta}`;
-}
-
-function leerCacheTransporte(desde, hasta) {
-  try {
-    const guardado = JSON.parse(sessionStorage.getItem(claveCacheTransporte(desde, hasta)) || "null");
-    if (guardado && Date.now() - guardado.t < VIGENCIA_CACHE_TRANSPORTE_MS) return guardado.registros;
-  } catch (_) { /* cache ilegible: se vuelve a leer de Firestore */ }
-  return null;
-}
-
-function guardarCacheTransporte(desde, hasta, registros) {
-  try {
-    sessionStorage.setItem(claveCacheTransporte(desde, hasta), JSON.stringify({ t: Date.now(), registros }));
-  } catch (_) { /* sin almacenamiento o cupo lleno: se sigue sin caché */ }
-}
-
-/** Se llama al guardar, editar o eliminar una verificación desde esta pantalla
- * (o desde el formulario de captura/edición, que vive en index.html con el
- * mismo módulo), para que ningún rango quede mostrando datos desactualizados. */
-function limpiarCacheTransporte() {
-  try {
-    Object.keys(sessionStorage)
-      .filter((k) => k.startsWith(CACHE_PREFIJO_TRANSPORTE))
-      .forEach((k) => sessionStorage.removeItem(k));
-  } catch (_) { /* sin almacenamiento: nada que limpiar */ }
-}
 
 function fechaHoyISOTransporte() {
   const d = new Date();
@@ -645,212 +588,192 @@ function esContenedorAprobado(data) {
   return false;
 }
 
-async function inicializarHistorial() {
-  const parametrosUrl = new URLSearchParams(window.location.search);
-  const idVer = parametrosUrl.get("ver");
+let lista = null;
+let navegacion = null;
+let buscador = null;
+let busqueda = null; // opción elegida: {prefijo} (todas las fechas), {transporte} o {inspectorUid}
+let conteoPendiente = null;
+let nombresTransporte = [];
+let inspectores = new Map(); // uid -> nombre
+const consultaContenedores = crearConsultaContenedores(esContenedorAprobado);
 
-  if (btnVolver) {
-    btnVolver.addEventListener("click", () => {
+const rangoFechas = () => ({
+  desde: filtroFechaDesde.value || primerDiaMesISOTransporte(),
+  hasta: filtroFechaHasta.value || fechaHoyISOTransporte(),
+});
+
+function filtrosContenedores() {
+  if (busqueda?.prefijo) return { prefijo: busqueda.prefijo };
+  const { desde, hasta } = rangoFechas();
+  return {
+    desde: new Date(`${desde}T00:00:00`),
+    hasta: new Date(`${hasta}T23:59:59.999`),
+    transporte: busqueda?.transporte,
+    inspectorUid: busqueda?.inspectorUid,
+    aprobado: lista.segmento ? lista.segmento === "si" : undefined,
+  };
+}
+
+const porcentajeDe = (r) => r.cumplimientoPorcentaje ?? (esContenedorAprobado(r) ? 100 : 0);
+const transporteDe = (r) => normalizarNombreProveedor(r.transporte) || "—";
+
+function selloContenedor(r) {
+  const aprobado = esContenedorAprobado(r);
+  return `<span class="hist__sello ${aprobado ? "" : "hist__sello--no"}">${aprobado ? ICONOS.check : ICONOS.cruz}${aprobado ? "Aprobado" : `Rechazado ${porcentajeDe(r)}%`}</span>`;
+}
+
+function limpiarFechas() {
+  filtroFechaDesde.value = primerDiaMesISOTransporte();
+  filtroFechaHasta.value = fechaHoyISOTransporte();
+}
+
+function aplicarBusqueda(opcion) {
+  busqueda = opcion;
+  // Por placa, piloto, orden o cliente se busca en todas las fechas.
+  const enTodo = Boolean(busqueda?.prefijo);
+  filtroFechaDesde.disabled = filtroFechaHasta.disabled = enTodo;
+  if (enTodo) lista.segmento = "";
+  lista.ocultarSegmentos(enTodo);
+}
+
+/** Opciones para lo escrito. Enter toma la primera. */
+function opcionesDeBusqueda(texto) {
+  const clave = sinTildes(texto);
+  const mayusculas = texto.toUpperCase();
+  const empiezaCon = (etiqueta, campo, valor, recientes) => ({ etiqueta, texto: valor, prefijo: { campo, texto: valor, recientes } });
+  lista.registros.forEach((r) => { if (r.inspectorUid) inspectores.set(r.inspectorUid, r.inspectorNombre || inspectores.get(r.inspectorUid)); });
+  const opciones = [
+    ...nombresTransporte.filter((n) => sinTildes(n).includes(clave)).slice(0, 4)
+      .map((n) => ({ etiqueta: "Transporte", texto: n, transporte: n })),
+    ...[...inspectores].filter(([, n]) => sinTildes(n).includes(clave)).slice(0, 4)
+      .map(([uid, n]) => ({ etiqueta: "Inspector", texto: n, inspectorUid: uid })),
+  ];
+  if (/\d/.test(texto)) {
+    opciones.push(empiezaCon("Placa que empieza con, en todas las fechas", "placaCamion", formatearPlaca(texto), true));
+    if (/^\d+$/.test(texto)) opciones.push(empiezaCon("Orden que empieza con, en todas las fechas", "ordenProduccion", texto));
+  } else {
+    opciones.push(empiezaCon("Piloto que empieza con, en todas las fechas", "nombrePiloto", mayusculas, true));
+    opciones.push(empiezaCon("Cliente que empieza con, en todas las fechas", "cliente", mayusculas));
+  }
+  return opciones;
+}
+
+async function inicializarHistorial() {
+  limpiarFechas();
+  filtroFechaDesde.max = fechaHoyISOTransporte();
+
+  lista = crearLista({
+    raiz: document.querySelector(".hist"),
+    async traer(cantidad, cursor) {
+      const f = filtrosContenedores();
+      // Los registros viejos no tienen el campo "aprobado" y una consulta por
+      // ese campo los dejaría fuera: si el rango tiene alguno, se filtra aquí.
+      if (f.aprobado !== undefined && (await conteoPendiente)?.sinCampo) return consultaContenedores.completa(f);
+      return consultaContenedores.pagina(f, cantidad, cursor);
+    },
+    contar() {
+      conteoPendiente = contarContenedores(filtrosContenedores()).catch(() => null);
+      return conteoPendiente;
+    },
+    hayFiltros: () => Boolean(busqueda) || filtroFechaDesde.value !== primerDiaMesISOTransporte() || filtroFechaHasta.value !== fechaHoyISOTransporte(),
+    titulo(total) {
+      const cifra = total === null ? "Liberaciones" : `${total} ${total === 1 ? "liberación" : "liberaciones"}`;
+      return cifra + (busqueda?.prefijo ? " en todas las fechas" : "");
+    },
+    vacio: () => (busqueda?.prefijo ? "No se encontró ninguna liberación con esa búsqueda." : "No hay liberaciones con estos filtros."),
+    claseFila: (r) => (esContenedorAprobado(r) ? "" : "hist__tr--no"),
+    filaTabla: (r) => `
+      <td>${fechaLista(r.fecha)}</td>
+      <td><strong>${escaparHtml(r.placaCamion || "—")}</strong></td>
+      <td>${escaparHtml(transporteDe(r))}</td>
+      <td>${escaparHtml(r.nombrePiloto || "—")}</td>
+      <td>${escaparHtml(r.inspectorNombre || "—")}</td>
+      <td>${selloContenedor(r)}</td>
+      <td><button type="button" class="hist__ver" data-accion="ver" aria-label="Ver liberación de la placa ${escaparHtml(r.placaCamion || "sin placa")}">›</button></td>`,
+    filaMovil: (r) => `
+      <span class="hist__fila-texto">
+        <span class="hist__fila-titulo"><strong>${escaparHtml(r.placaCamion || "—")}</strong> · ${escaparHtml(transporteDe(r))}</span>
+        <span class="hist__fila-cliente">${escaparHtml(r.nombrePiloto || "—")}</span>
+        <span class="hist__fila-meta">${fechaLista(r.fecha)} · ${escaparHtml(r.inspectorNombre || "—")}</span>
+      </span>${selloContenedor(r)}`,
+    abrir: (r) => navegacion.abrir(r.id),
+  });
+
+  navegacion = crearNavegacion({
+    pagina: "historial.html",
+    mostrarDetalle: verDetalle,
+    mostrarLista() {
       limpiarVisor3DDetalle();
       vistaDetalle.classList.add("oculto");
       vistaLista.classList.remove("oculto");
-      history.pushState(null, "", "/hub/verificacion-transporte/historial.html");
-    });
-  }
+      return lista.mostrar();
+    },
+  });
 
-  // Establecer fechas por defecto
-  const hoy = fechaHoyISOTransporte();
-  const primerDia = primerDiaMesISOTransporte();
+  buscador = crearBuscador({
+    campo: document.getElementById("filtro-busqueda-transporte"),
+    lista: document.getElementById("sugerencias"),
+    // Listas pequeñas, leídas la primera vez que se busca (no al abrir).
+    preparar: () => Promise.all([
+      obtenerCatalogoProveedores().then((c) => { nombresTransporte = c.lista; }),
+      esRolDeGestion(perfilActual.rol)
+        ? listarUsuarios().then((us) => us.forEach((u) => inspectores.set(u.uid, u.nombre || u.email || u.uid)))
+        : null,
+    ]),
+    opciones: opcionesDeBusqueda,
+    alElegir(opcion) {
+      aplicarBusqueda(opcion);
+      lista.consultar();
+    },
+  });
 
-  if (filtroFechaDesde) {
-    filtroFechaDesde.value = primerDia;
-    filtroFechaDesde.max = hoy;
-    filtroFechaDesde.addEventListener("change", () => cargarListaTransporte());
-  }
-  if (filtroFechaHasta) {
-    filtroFechaHasta.value = hoy;
-    filtroFechaHasta.addEventListener("change", () => cargarListaTransporte());
-  }
-  if (filtroEstadoTransporte) {
-    filtroEstadoTransporte.addEventListener("change", () => {
-      estadoLista.visibles = POR_PAGINA_TRANSPORTE;
-      renderListaTransporte();
-    });
-  }
-  if (filtroBusquedaTransporte) {
-    filtroBusquedaTransporte.addEventListener("input", () => {
-      estadoLista.visibles = POR_PAGINA_TRANSPORTE;
-      renderListaTransporte();
-    });
-  }
-  if (btnCargarMasTransporte) {
-    btnCargarMasTransporte.addEventListener("click", () => {
-      estadoLista.visibles += POR_PAGINA_TRANSPORTE;
-      renderListaTransporte();
-    });
-  }
-  if (btnDescargarTransporte) {
-    btnDescargarTransporte.addEventListener("click", () => descargarRegistrosExcel());
-  }
-
-  await cargarListaTransporte();
-
-  if (idVer) await verDetalle(idVer);
-}
-
-async function cargarListaTransporte() {
-  estadoLista.visibles = POR_PAGINA_TRANSPORTE;
-  listaVerificaciones.innerHTML = '<div class="esqueleto esqueleto-fila"></div><div class="esqueleto esqueleto-fila"></div>';
-
-  try {
-    const desde = filtroFechaDesde?.value || primerDiaMesISOTransporte();
-    const hasta = filtroFechaHasta?.value || fechaHoyISOTransporte();
-
-    // Reabrir esta pantalla (o recargarla) con el MISMO rango poco después
-    // no vuelve a leer Firestore: se sirve del sessionStorage.
-    const cacheado = leerCacheTransporte(desde, hasta);
-    if (cacheado) {
-      estadoLista.registrosMes = cacheado;
-      renderListaTransporte();
-      return;
+  [filtroFechaDesde, filtroFechaHasta].forEach((campo) =>
+    campo.addEventListener("change", () => lista.consultarPronto())
+  );
+  document.getElementById("btn-limpiar-filtros").addEventListener("click", () => {
+    limpiarFechas();
+    buscador.limpiar();
+    aplicarBusqueda(null);
+    lista.segmento = "";
+    lista.consultar();
+  });
+  btnVolver.addEventListener("click", () => navegacion.volver());
+  btnDescargarTransporte.addEventListener("click", async () => {
+    btnDescargarTransporte.disabled = true;
+    btnDescargarTransporte.textContent = "Preparando…";
+    try {
+      await descargarRegistrosExcel();
+    } catch (err) {
+      console.error("Error al descargar el Excel:", err);
+      mostrarToast("No se pudo preparar el Excel. Intenta de nuevo.", "error");
+    } finally {
+      btnDescargarTransporte.disabled = false;
+      btnDescargarTransporte.textContent = "Excel";
     }
-
-    // Se filtra por "fechaCreacion" (Timestamp puesto por el servidor,
-    // SIEMPRE presente y correcto) en vez de por "fecha" (texto que arma el
-    // cliente con la hora local del dispositivo): un registro guardado
-    // cerca de medianoche, con la hora del dispositivo mal puesta, o con
-    // cualquier otra inconsistencia de formato en "fecha", igual aparece
-    // aquí porque no depende de ese campo para decidir si "es de hoy".
-    const desdeTs = Timestamp.fromDate(new Date(`${desde}T00:00:00`));
-    const hastaTs = Timestamp.fromDate(new Date(`${hasta}T23:59:59.999`));
-    const q = query(
-      collection(db, COLEC_REGISTROS),
-      where("fechaCreacion", ">=", desdeTs),
-      where("fechaCreacion", "<=", hastaTs),
-      orderBy("fechaCreacion", "desc")
-    );
-    const snap = await getDocs(q);
-
-    estadoLista.registrosMes = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-    guardarCacheTransporte(desde, hasta, estadoLista.registrosMes);
-
-    renderListaTransporte();
-  } catch (err) {
-    console.error("Error al cargar historial de liberación de contenedores:", err);
-    listaVerificaciones.innerHTML = '<p class="texto-suave texto-sm text-center">Error al cargar registros.</p>';
-  }
-}
-
-function registrosFiltradosTransporte() {
-  const termino = (filtroBusquedaTransporte?.value || "").trim().toLowerCase();
-  const filtroEstado = filtroEstadoTransporte?.value || "todos";
-
-  return estadoLista.registrosMes.filter((r) => {
-    const aprobado = esContenedorAprobado(r);
-
-    if (filtroEstado === "aprobados" && !aprobado) return false;
-    if (filtroEstado === "rechazados" && aprobado) return false;
-
-    if (!termino) return true;
-    return (
-      String(r.ordenProduccion || "").toLowerCase().includes(termino) ||
-      String(r.cliente || "").toLowerCase().includes(termino) ||
-      String(r.inspectorNombre || "").toLowerCase().includes(termino) ||
-      String(r.placaCamion || "").toLowerCase().includes(termino) ||
-      String(r.nombrePiloto || "").toLowerCase().includes(termino) ||
-      String(r.transporte || "").toLowerCase().includes(termino)
-    );
-  });
-}
-
-function renderListaTransporte() {
-  const filtrados = registrosFiltradosTransporte();
-
-  // Conteo de aprobados y rechazados
-  let aprobadosCount = 0;
-  let rechazadosCount = 0;
-  estadoLista.registrosMes.forEach((r) => {
-    if (esContenedorAprobado(r)) aprobadosCount++;
-    else rechazadosCount++;
   });
 
-  if (tituloListaTransporte) {
-    tituloListaTransporte.textContent = `${filtrados.length} liberación${filtrados.length === 1 ? "" : "es"} encontrada${filtrados.length === 1 ? "" : "s"}`;
-  }
-
-  if (resumenConteoEstados) {
-    resumenConteoEstados.innerHTML = `
-      <span style="color:#16a34a; font-weight:700;">● ${aprobadosCount} Aprobado${aprobadosCount === 1 ? "" : "s"}</span>
-      &nbsp;·&nbsp;
-      <span style="color:#dc2626; font-weight:700;">● ${rechazadosCount} Rechazado${rechazadosCount === 1 ? "" : "s"}</span>
-    `;
-  }
-
-  if (filtrados.length === 0) {
-    listaVerificaciones.innerHTML = '<p class="texto-suave texto-sm text-center" style="padding: 24px 0;">No se encontraron registros de liberación de contenedores en el rango de fechas seleccionado.</p>';
-    if (btnCargarMasTransporte) btnCargarMasTransporte.classList.add("oculto");
-    return;
-  }
-
-  const visibles = filtrados.slice(0, estadoLista.visibles);
-  listaVerificaciones.innerHTML = "";
-  visibles.forEach((data) => {
-    const item = document.createElement("div");
-    const aprobado = esContenedorAprobado(data);
-    const pct = data.cumplimientoPorcentaje ?? (aprobado ? 100 : 0);
-
-    item.className = `item-contenedor ${aprobado ? "item-aprobado" : "item-rechazado"}`;
-
-    item.innerHTML = `
-      <div class="flex-entre" style="gap: var(--e3); align-items: flex-start; flex-wrap: wrap;">
-        <div style="flex: 1; min-width: 240px;">
-          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-            <span style="font-size: var(--txt-lg); font-weight: 800; color: var(--tinta);">
-              Placa: ${escaparHtml(data.placaCamion || "—")}
-            </span>
-            <span class="texto-suave texto-sm">· ${escaparHtml(normalizarNombreProveedor(data.transporte) || "Transporte")}</span>
-          </div>
-          <div class="texto-suave texto-xs mt-1">
-            Piloto: <strong>${escaparHtml(data.nombrePiloto || "—")}</strong> · TC: ${escaparHtml(data.tc || "—")} · Fecha: <strong>${formatearFechaISOCorta(data.fecha)}</strong>
-          </div>
-          ${data.ordenProduccion || data.cliente ? `
-          <div class="texto-suave texto-xs">
-            ${data.ordenProduccion ? `Orden: ${escaparHtml(data.ordenProduccion)}` : ''} ${data.cliente ? `· Cliente: ${escaparHtml(data.cliente)}` : ''}
-          </div>` : ''}
-          <div class="texto-suave texto-xs">
-            Inspector: ${escaparHtml(data.inspectorNombre || "—")}
-          </div>
-        </div>
-
-        <div style="text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 8px;">
-          <span class="${aprobado ? "badge-aprobado" : "badge-rechazado"}">
-            ${aprobado ? "✓ APROBADO" : "✕ RECHAZADO"} · ${pct}%
-          </span>
-          <button type="button" class="btn btn-primario btn-sm btn-ver-detalle" data-id="${data.id}">
-            Ver Detalle →
-          </button>
-        </div>
-      </div>
-    `;
-
-    item.querySelector(".btn-ver-detalle").addEventListener("click", () => verDetalle(data.id));
-    listaVerificaciones.appendChild(item);
-  });
-
-  if (btnCargarMasTransporte) btnCargarMasTransporte.classList.toggle("oculto", visibles.length >= filtrados.length);
+  await navegacion.segunUrl();
 }
 
 async function verDetalle(docId) {
-  try {
-    const snap = await getDoc(doc(db, COLEC_REGISTROS, docId));
-    if (!snap.exists()) {
-      mostrarToast("El registro solicitado no existe.", "error");
-      return;
-    }
+  limpiarVisor3DDetalle();
+  vistaLista.classList.add("oculto");
+  vistaDetalle.classList.remove("oculto");
+  detalleContenido.innerHTML = '<p class="texto-suave texto-sm">Cargando liberación…</p>';
 
-    const data = snap.data();
-    vistaLista.classList.add("oculto");
-    vistaDetalle.classList.remove("oculto");
+  try {
+    // Si se abrió desde la lista, ya está leído.
+    let data = lista.buscar(docId);
+    if (!data) {
+      const snap = await getDoc(doc(db, COLEC_REGISTROS, docId));
+      if (navegacion.idEnUrl() !== docId) return;
+      if (!snap.exists()) {
+        mostrarToast("El registro solicitado no existe.", "error");
+        detalleContenido.innerHTML = '<p class="texto-suave texto-sm">La liberación no existe o fue eliminada.</p>';
+        return;
+      }
+      data = snap.data();
+    }
 
     const aprobado = esContenedorAprobado(data);
     const pct = data.cumplimientoPorcentaje ?? (aprobado ? 100 : 0);
@@ -979,12 +902,10 @@ async function eliminarVerificacion(docId, data) {
 
   try {
     await eliminarConRegistro(COLEC_REGISTROS, docId, "Verificación de transporte");
-    limpiarCacheTransporte();
     mostrarToast("Registro de liberación eliminado.", "exito");
-    vistaDetalle.classList.add("oculto");
-    vistaLista.classList.remove("oculto");
-    history.pushState(null, "", "/hub/verificacion-transporte/historial.html");
-    cargarListaTransporte();
+    consultaContenedores.olvidar();
+    lista.quitar(docId);
+    navegacion.volver();
   } catch (err) {
     console.error("Error al eliminar registro:", err);
     mostrarToast("No se pudo eliminar el registro.", "error");
@@ -997,9 +918,22 @@ async function eliminarVerificacion(docId, data) {
  * Hoja 2: "Indicadores y Métricas" (% cumplimiento del mes, % acumulado hasta el mes en curso, y métricas por proveedor unificado)
  */
 async function descargarRegistrosExcel() {
-  const registros = registrosFiltradosTransporte();
+  // Una sola consulta: todo el año hasta la fecha final (lo pide la hoja de
+  // indicadores), y de ahí se separa lo del período y los filtros elegidos.
+  const { desde, hasta } = rangoFechas();
+  const filtros = filtrosContenedores();
+  let registros, registrosAnuales;
+  if (filtros.prefijo) {
+    registros = registrosAnuales = (await consultaContenedores.completa(filtros)).registros;
+  } else {
+    const primerDiaAnio = `${hasta.slice(0, 4)}-01-01`;
+    const inicio = desde < primerDiaAnio ? desde : primerDiaAnio;
+    const todos = await todosLosContenedores({ desde: new Date(`${inicio}T00:00:00`), hasta: filtros.hasta });
+    registros = todos.filter((r) => r.fechaCreacion.toDate() >= filtros.desde && cumpleContenedor(r, filtros, esContenedorAprobado));
+    registrosAnuales = desde > primerDiaAnio ? todos : registros;
+  }
   if (!registros.length) {
-    mostrarToast("No hay registros en el rango de fechas seleccionado para descargar.", "error");
+    mostrarToast("No hay registros con estos filtros para descargar.", "error");
     return;
   }
 
@@ -1023,8 +957,7 @@ async function descargarRegistrosExcel() {
     }
   }
 
-  const desde = filtroFechaDesde?.value || primerDiaMesISOTransporte();
-  const hasta = filtroFechaHasta?.value || fechaHoyISOTransporte();
+  const periodo = filtros.prefijo ? `Búsqueda "${busqueda.texto}", todas las fechas` : `${desde} al ${hasta}`;
 
   // -------------------------------------------------------------
   // HOJA 1: Detalle de Liberaciones
@@ -1073,28 +1006,6 @@ async function descargarRegistrosExcel() {
   // - Porcentaje acumulado hasta el mes en curso
   // - Desglose por empresa/proveedor unificado
   // -------------------------------------------------------------
-
-  // Consultar datos anuales para cálculo de % acumulado exacto del año en curso
-  let registrosAnuales = registros;
-  try {
-    const anioHasta = hasta ? hasta.slice(0, 4) : new Date().getFullYear().toString();
-    const primerDiaAnio = `${anioHasta}-01-01`;
-    if (desde > primerDiaAnio) {
-      const qAnio = query(
-        collection(db, COLEC_REGISTROS),
-        where("fecha", ">=", primerDiaAnio),
-        where("fecha", "<=", hasta),
-        orderBy("fecha", "asc")
-      );
-      const snapAnio = await getDocs(qAnio);
-      if (!snapAnio.empty) {
-        registrosAnuales = snapAnio.docs.map((d) => ({ id: d.id, ...d.data() }));
-      }
-    }
-  } catch (err) {
-    console.warn("Aviso al consultar histórico anual (usando registros del período):", err);
-    registrosAnuales = registros;
-  }
 
   // Agrupación mensual
   const nombresMeses = [
@@ -1208,7 +1119,7 @@ async function descargarRegistrosExcel() {
   // Armar matriz AOA para la Hoja de Indicadores
   const aoaIndicadores = [
     ["INDICADORES DE LIBERACIÓN DE TRANSPORTE (LOG-FO-101)"],
-    ["Período evaluado:", `${desde} al ${hasta}`, "Fecha de reporte:", new Date().toLocaleDateString("es-GT")],
+    ["Período evaluado:", periodo, "Fecha de reporte:", new Date().toLocaleDateString("es-GT")],
     [],
     ["1. RESUMEN EJECUTIVO GLOBAL"],
     ["Métrica", "Valor"],
@@ -1260,7 +1171,7 @@ async function descargarRegistrosExcel() {
   window.XLSX.utils.book_append_sheet(libro, hoja1, "Detalle Liberaciones");
   window.XLSX.utils.book_append_sheet(libro, hoja2, "Indicadores y Métricas");
 
-  window.XLSX.writeFile(libro, `Liberacion_Contenedores_${desde}_al_${hasta}.xlsx`);
+  window.XLSX.writeFile(libro, filtros.prefijo ? `Liberacion_Contenedores_${busqueda.texto.replace(/[^\w-]+/g, "_")}.xlsx` : `Liberacion_Contenedores_${desde}_al_${hasta}.xlsx`);
 
   mostrarToast(`Se descargó el libro Excel con Detalle e Indicadores exitosamente (${registros.length} registros).`, "exito");
 }

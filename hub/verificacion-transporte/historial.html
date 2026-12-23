@@ -16,34 +16,9 @@
   }
   </script>
   <script src="/hub/inspeccion-furgon-3d/three-d-stage.js"></script>
-  <link rel="stylesheet" href="/css/estilos.css" />
+  <link rel="stylesheet" href="/css/estilos.css?v=20261223_04" />
   <style>
-    /* Estilos de alto contraste para estados Aprobado (Verde) y Rechazado (Rojo) */
-    .item-contenedor {
-      transition: all 0.15s ease-in-out;
-      border: 1px solid var(--borde);
-      border-radius: var(--r-md);
-      padding: var(--e3);
-      margin-bottom: var(--e3);
-      background: var(--superficie);
-    }
-    .item-contenedor.item-aprobado {
-      border-left: 6px solid #16a34a !important;
-      background: #fbfdfb;
-    }
-    .item-contenedor.item-aprobado:hover {
-      background: #f0fdf4;
-      border-color: #86efac;
-    }
-    .item-contenedor.item-rechazado {
-      border-left: 6px solid #dc2626 !important;
-      background: #fdfbfb;
-    }
-    .item-contenedor.item-rechazado:hover {
-      background: #fef2f2;
-      border-color: #fca5a5;
-    }
-
+    /* Aprobado (verde) y Rechazado (rojo) en el detalle */
     .badge-aprobado {
       background: #dcfce7 !important;
       color: #15803d !important;
@@ -98,13 +73,6 @@
       font-size: var(--txt-md);
     }
 
-    .grid-filtros-fechas {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: var(--e3);
-      align-items: end;
-      margin-top: var(--e3);
-    }
   </style>
 </head>
 <body class="tema-hub">
@@ -142,63 +110,56 @@
 
     <main class="app-main app-main--ancho">
       <div id="vista-lista">
-        <div class="flex-entre mb-2">
-          <p class="texto-suave texto-sm mb-0">Historial y auditoría de liberación de contenedores (LOG-FO-101).</p>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <a href="unificar-proveedores.html" id="link-unificar-proveedores" class="btn btn-secundario btn-sm btn-ancho-auto oculto" style="text-decoration:none;">Unificar proveedores</a>
-          <a href="../inspeccion-furgon-3d/index.html" class="btn btn-dorado btn-sm btn-ancho-auto" style="text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
-            <svg class="icono" style="width:16px;height:16px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            + Nueva Liberación (3D)
-          </a>
-          </div>
-        </div>
-
-        <section class="tarjeta mb-4">
-          <div class="campo mb-0" style="margin-bottom: 12px;">
-            <label for="filtro-busqueda-transporte">Buscar por orden, cliente, placa, piloto o inspector</label>
-            <input type="search" id="filtro-busqueda-transporte" placeholder="Ej. C-123XYZ, Corrugados S.A., Juan Pérez…" />
+        <section class="tarjeta hist">
+          <!-- Los filtros se aplican al cambiarlos; no hace falta un botón. -->
+          <div class="hist__filtros" role="search">
+            <div class="hist__buscar">
+              <input type="search" id="filtro-busqueda-transporte" role="combobox" aria-expanded="false" aria-controls="sugerencias" aria-autocomplete="list" autocomplete="off" aria-label="Buscar por placa, piloto, transporte o inspector" placeholder="Placa, piloto, transporte o inspector" />
+              <ul id="sugerencias" class="hist__sugerencias oculto" role="listbox" aria-label="Sugerencias"></ul>
+            </div>
+            <label class="hist__fecha"><span>Desde</span><input type="date" id="filtro-fecha-desde" /></label>
+            <label class="hist__fecha"><span>Hasta</span><input type="date" id="filtro-fecha-hasta" /></label>
           </div>
 
-          <div class="grid-filtros-fechas">
-            <div class="campo mb-0">
-              <label for="filtro-fecha-desde">Fecha Desde</label>
-              <input type="date" id="filtro-fecha-desde" />
+          <div class="hist__resumen">
+            <h2 data-h="titulo" aria-live="polite">Liberaciones registradas</h2>
+            <button type="button" id="btn-limpiar-filtros" data-h="limpiar" class="hist__limpiar oculto">Limpiar filtros</button>
+            <div class="hist__resultado" data-h="segmentos" role="group" aria-label="Resultado">
+              <button type="button" data-segmento="" aria-pressed="true">Todas</button>
+              <button type="button" data-segmento="si" aria-pressed="false">Aprobadas <b></b></button>
+              <button type="button" data-segmento="no" aria-pressed="false">Rechazadas <b></b></button>
             </div>
-            <div class="campo mb-0">
-              <label for="filtro-fecha-hasta">Fecha Hasta</label>
-              <input type="date" id="filtro-fecha-hasta" />
-            </div>
-            <div class="campo mb-0">
-              <label for="filtro-estado-transporte">Estado de Liberación</label>
-              <select id="filtro-estado-transporte">
-                <option value="todos">Todos los resultados</option>
-                <option value="aprobados">Solo Aprobados (Verde)</option>
-                <option value="rechazados">Solo Rechazados (Rojo)</option>
-              </select>
-            </div>
-            <div class="campo mb-0">
-              <label>&nbsp;</label>
-              <button type="button" id="btn-descargar-transporte" class="btn btn-secundario btn-sm" style="width:100%; display:inline-flex; align-items:center; justify-content:center; gap:6px;">
-                <svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                Descargar Registros (Excel)
-              </button>
+            <div class="hist__acciones">
+              <button type="button" id="btn-descargar-transporte" class="btn btn-secundario btn-sm btn-ancho-auto">Excel</button>
+              <a href="unificar-proveedores.html" id="link-unificar-proveedores" class="btn btn-secundario btn-sm btn-ancho-auto oculto">Unificar proveedores</a>
+              <a href="../inspeccion-furgon-3d/index.html" class="btn btn-dorado btn-sm btn-ancho-auto">+ Nueva</a>
             </div>
           </div>
-        </section>
 
-        <section class="tarjeta mb-4">
-          <div class="flex-entre mb-3">
-            <h2 class="tarjeta__titulo mb-0" id="titulo-historial-transporte">Liberaciones registradas</h2>
-            <div class="texto-suave texto-xs" id="resumen-conteo-estados"></div>
+          <div data-h="movil" class="solo-movil"></div>
+          <button type="button" data-h="mas" class="btn btn-secundario btn-sm solo-movil hist__mas oculto">Cargar más</button>
+
+          <div class="solo-escritorio">
+            <table class="hist__tabla">
+              <thead>
+                <tr>
+                  <th style="width: 96px;">Fecha</th>
+                  <th style="width: 120px;">Placa</th>
+                  <th>Transporte</th>
+                  <th>Piloto</th>
+                  <th style="width: 210px;">Inspector</th>
+                  <th style="width: 170px;">Resultado</th>
+                  <th style="width: 44px;"><span class="hist__oculto-visual">Acciones</span></th>
+                </tr>
+              </thead>
+              <tbody data-h="cuerpo"></tbody>
+            </table>
+            <nav class="hist__paginas oculto" data-h="paginas" aria-label="Páginas del historial de contenedores">
+              <span data-h="rango"></span>
+              <button type="button" class="btn btn-secundario btn-sm btn-ancho-auto" data-h="anterior">← Anterior</button>
+              <button type="button" class="btn btn-secundario btn-sm btn-ancho-auto" data-h="siguiente">Siguiente →</button>
+            </nav>
           </div>
-          <div id="lista-verificaciones-transporte" class="editor-lista">
-            <div class="esqueleto esqueleto-fila"></div>
-            <div class="esqueleto esqueleto-fila"></div>
-            <div class="esqueleto esqueleto-fila"></div>
-          </div>
-          <button type="button" id="btn-cargar-mas-transporte" class="btn btn-secundario btn-sm oculto" style="margin-top: 14px;">
-            Cargar más
-          </button>
         </section>
       </div>
 
@@ -233,6 +194,6 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script type="module" src="/hub/js/transporte.js?v=20260911_01"></script>
+  <script type="module" src="/hub/js/transporte.js?v=20261223_01"></script>
 </body>
 </html>

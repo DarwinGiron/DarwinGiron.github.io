@@ -148,6 +148,89 @@
         { "fieldPath": "fecha", "order": "DESCENDING" },
         { "fieldPath": "timestamp", "order": "DESCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "inspecciones",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "inspectorUid", "order": "ASCENDING" },
+        { "fieldPath": "actualizadaEn", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "inspecciones",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "turno", "order": "ASCENDING" },
+        { "fieldPath": "actualizadaEn", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "inspecciones",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "estado", "order": "ASCENDING" },
+        { "fieldPath": "actualizadaEn", "order": "DESCENDING" },
+        { "fieldPath": "resultado.porcentajeCumplimiento", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "inspecciones",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "inspectorUid", "order": "ASCENDING" },
+        { "fieldPath": "actualizadaEn", "order": "DESCENDING" },
+        { "fieldPath": "resultado.porcentajeCumplimiento", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "inspecciones",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "turno", "order": "ASCENDING" },
+        { "fieldPath": "actualizadaEn", "order": "DESCENDING" },
+        { "fieldPath": "resultado.porcentajeCumplimiento", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "verificaciones_transporte",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "aprobado", "order": "ASCENDING" },
+        { "fieldPath": "fechaCreacion", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "verificaciones_transporte",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "transporte", "order": "ASCENDING" },
+        { "fieldPath": "fechaCreacion", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "verificaciones_transporte",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "inspectorUid", "order": "ASCENDING" },
+        { "fieldPath": "fechaCreacion", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "verificaciones_transporte",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "placaCamion", "order": "ASCENDING" },
+        { "fieldPath": "fechaCreacion", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "verificaciones_transporte",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "nombrePiloto", "order": "ASCENDING" },
+        { "fieldPath": "fechaCreacion", "order": "DESCENDING" }
+      ]
     }
   ],
   "fieldOverrides": []

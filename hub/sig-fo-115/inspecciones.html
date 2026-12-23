@@ -7,7 +7,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#0a1f38" />
   <title>Inspecciones Realizadas · SIG-FO-115</title>
-  <link rel="stylesheet" href="/css/estilos.css" />
+  <link rel="stylesheet" href="/css/estilos.css?v=20261223_04" />
 </head>
 <body class="tema-hub">
   <div class="app-shell">
@@ -44,79 +44,60 @@
 
     <main class="app-main app-main--ancho">
       <div id="vista-lista">
-        <div class="flex-entre mb-2">
-          <p class="texto-suave texto-sm mb-0">Historial de inspecciones registradas (SIG-FO-115).</p>
-          <a href="index.html" class="btn btn-dorado btn-sm btn-ancho-auto">
-            + Nueva inspección
-          </a>
-        </div>
+        <section class="tarjeta hist">
+          <!-- Los filtros se aplican al cambiarlos; no hace falta un botón. -->
+          <div class="hist__filtros" role="search">
+            <div class="hist__buscar oculto" id="campo-inspector">
+              <input type="search" id="filtro-busqueda" role="combobox" aria-expanded="false" aria-controls="sugerencias" aria-autocomplete="list" autocomplete="off" aria-label="Buscar por inspector" placeholder="Buscar inspector…" />
+              <ul id="sugerencias" class="hist__sugerencias oculto" role="listbox" aria-label="Sugerencias"></ul>
+            </div>
+            <select id="filtro-turno" aria-label="Turno">
+              <option value="">Turno</option>
+              <option value="1">Turno 1</option>
+              <option value="2">Turno 2</option>
+              <option value="3">Turno 3</option>
+            </select>
+            <input type="month" id="filtro-mes" aria-label="Mes" />
+            <select id="filtro-area" aria-label="Área">
+              <option value="">Área</option>
+            </select>
+          </div>
 
-        <section class="tarjeta">
-          <h2 class="tarjeta__titulo">Filtros</h2>
-          <div class="campo" style="margin-bottom: 14px;">
-            <label for="filtro-busqueda">Buscar por inspector, turno o área</label>
-            <input type="search" id="filtro-busqueda" placeholder="Ej. Juan Pérez, Turno 2, Corrugado…" />
-          </div>
-          <div class="filtros">
-            <div class="campo">
-              <label for="filtro-mes">Mes</label>
-              <input type="month" id="filtro-mes" />
+          <div class="hist__resumen">
+            <h2 data-h="titulo" aria-live="polite">Inspecciones del mes</h2>
+            <button type="button" id="btn-limpiar-filtros" data-h="limpiar" class="hist__limpiar oculto">Limpiar filtros</button>
+            <div class="hist__resultado" data-h="segmentos" role="group" aria-label="Resultado">
+              <button type="button" data-segmento="" aria-pressed="true">Todas</button>
+              <button type="button" data-segmento="bajas" aria-pressed="false">Bajo 75% <b></b></button>
             </div>
-            <div class="campo">
-              <label for="filtro-area">Área</label>
-              <select id="filtro-area">
-                <option value="">Todas</option>
-              </select>
-            </div>
-            <div class="campo oculto" id="campo-filtro-inspector">
-              <label for="filtro-inspector">Inspector</label>
-              <select id="filtro-inspector">
-                <option value="">Todos</option>
-              </select>
+            <div class="hist__acciones">
+              <a href="index.html" class="btn btn-dorado btn-sm btn-ancho-auto">+ Nueva inspección</a>
             </div>
           </div>
-          <div class="grupo-botones">
-            <button type="button" id="btn-filtrar" class="btn btn-primario btn-sm btn-ancho-auto">
-              Aplicar filtros
-            </button>
-            <button type="button" id="btn-limpiar-filtros" class="btn btn-secundario btn-sm btn-ancho-auto oculto">
-              Limpiar
-            </button>
-          </div>
-        </section>
 
-        <section id="zona-resumen" class="oculto" aria-label="Resumen de resultados">
-          <div class="fichas">
-            <div class="ficha">
-              <div class="ficha__valor" id="resumen-total">0</div>
-              <div class="ficha__etiqueta">Inspecciones</div>
-            </div>
-            <div class="ficha">
-              <div class="ficha__valor" id="resumen-promedio">0%</div>
-              <div class="ficha__etiqueta">Cumplimiento promedio</div>
-            </div>
-            <div class="ficha">
-              <div class="ficha__valor" id="resumen-bajos">0</div>
-              <div class="ficha__etiqueta">Bajo el umbral de 75%</div>
-            </div>
-            <div class="ficha">
-              <div class="ficha__valor" id="resumen-ultima">—</div>
-              <div class="ficha__etiqueta">Última inspección</div>
-            </div>
-          </div>
-        </section>
+          <div data-h="movil" class="solo-movil"></div>
+          <button type="button" data-h="mas" class="btn btn-secundario btn-sm solo-movil hist__mas oculto">Cargar más</button>
 
-        <section class="tarjeta">
-          <h2 class="tarjeta__titulo" id="titulo-historial">Inspecciones del mes</h2>
-          <div id="lista-inspecciones" class="lista-inspecciones">
-            <span class="solo-lectores" role="status">Cargando inspecciones…</span>
-            <div class="esqueleto esqueleto-fila"></div>
-            <div class="esqueleto esqueleto-fila"></div>
-            <div class="esqueleto esqueleto-fila"></div>
+          <div class="solo-escritorio">
+            <table class="hist__tabla">
+              <thead>
+                <tr>
+                  <th style="width: 96px;">Fecha</th>
+                  <th style="width: 66px;">Turno</th>
+                  <th style="width: 240px;">Inspector</th>
+                  <th>Procesos</th>
+                  <th style="width: 130px;">Cumplimiento</th>
+                  <th style="width: 124px;"><span class="hist__oculto-visual">Acciones</span></th>
+                </tr>
+              </thead>
+              <tbody data-h="cuerpo"></tbody>
+            </table>
+            <nav class="hist__paginas oculto" data-h="paginas" aria-label="Páginas del historial de inspecciones">
+              <span data-h="rango"></span>
+              <button type="button" class="btn btn-secundario btn-sm btn-ancho-auto" data-h="anterior">← Anterior</button>
+              <button type="button" class="btn btn-secundario btn-sm btn-ancho-auto" data-h="siguiente">Siguiente →</button>
+            </nav>
           </div>
-          <button type="button" id="btn-cargar-mas" class="btn btn-secundario btn-sm oculto" style="margin-top: 14px;">
-            Cargar más
-          </button>
         </section>
       </div>
 
@@ -153,6 +134,6 @@
     </nav>
   </div>
 
-  <script type="module" src="/hub/js/historial.js"></script>
+  <script type="module" src="/hub/js/historial.js?v=20261223_01"></script>
 </body>
 </html>

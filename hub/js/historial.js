@@ -1,7 +1,8 @@
 // =========================================================
 // historial.js
-// Controlador de inspecciones.html: filtros, listado, resumen
-// de cumplimiento y detalle de cada recorrido.
+// Controlador de inspecciones.html: filtros, listado y detalle de cada
+// recorrido. La lista lee solo la página visible (lista-paginada.js) y los
+// totales los da el servidor (consultas-historial.js).
 // El inspector solo ve sus propios recorridos (reforzado por
 // firestore.rules); el admin ve todos y además filtra por inspector.
 //
@@ -13,7 +14,6 @@
 
 import { protegerPagina, cerrarSesion, esRolDeGestion, etiquetaRol } from "./auth.js";
 import {
-  listarRecorridos,
   eliminarInspeccion,
   obtenerInspeccion,
   obtenerChecklist,
@@ -23,19 +23,17 @@ import {
 import { CHECKLIST_ID } from "./firebase-config.js";
 import {
   formatearFechaHora,
-  formatearFecha,
   formatearFechaISOCorta,
   clasificarCumplimiento,
-  medidorCumplimiento,
   iniciales,
   ICONOS,
   mostrarErrorEn,
-  mostrarVacio,
   mostrarCarga,
-  mostrarEsqueleto,
   mostrarToast,
   escaparHtml,
 } from "./utils.js";
+import { crearLista, crearBuscador, crearNavegacion, sinTildes, fechaLista } from "./lista-paginada.js";
+import { inspecciones, resumenInspecciones, UMBRAL_BAJO } from "./consultas-historial.js";
 
 const textoUsuario = document.getElementById("texto-usuario");
 const avatarUsuario = document.getElementById("avatar-usuario");
@@ -49,21 +47,9 @@ const btnEliminarDetalle = document.getElementById("btn-eliminar-detalle");
 
 const filtroMes = document.getElementById("filtro-mes");
 const filtroArea = document.getElementById("filtro-area");
-const campoFiltroInspector = document.getElementById("campo-filtro-inspector");
-const filtroInspector = document.getElementById("filtro-inspector");
-const filtroBusqueda = document.getElementById("filtro-busqueda");
-const btnFiltrar = document.getElementById("btn-filtrar");
+const filtroTurno = document.getElementById("filtro-turno");
+const campoInspector = document.getElementById("campo-inspector");
 const btnLimpiarFiltros = document.getElementById("btn-limpiar-filtros");
-const btnCargarMas = document.getElementById("btn-cargar-mas");
-const tituloHistorial = document.getElementById("titulo-historial");
-
-const zonaResumen = document.getElementById("zona-resumen");
-const resumenTotal = document.getElementById("resumen-total");
-const resumenPromedio = document.getElementById("resumen-promedio");
-const resumenBajos = document.getElementById("resumen-bajos");
-const resumenUltima = document.getElementById("resumen-ultima");
-
-const listaInspecciones = document.getElementById("lista-inspecciones");
 
 /* Cada respuesta se muestra con icono + etiqueta, nunca solo con color. */
 const PRESENTACION_RESPUESTA = {
@@ -71,11 +57,6 @@ const PRESENTACION_RESPUESTA = {
   no_cumple: { clase: "badge-error", icono: ICONOS.cruz, etiqueta: "No cumple" },
   na: { clase: "badge-neutro", icono: ICONOS.menos, etiqueta: "No aplica" },
 };
-
-/** Cuántos registros se muestran por página (paginación en cliente). */
-const POR_PAGINA = 20;
-/** Tope de documentos a traer de Firestore para el mes seleccionado. */
-const MAXIMO_MES = 500;
 
 function mesActualISO() {
   const hoy = new Date();
@@ -86,8 +67,7 @@ const estado = {
   usuario: null,
   perfil: null,
   esGestor: false, // admin o coordinador: ve todos los recorridos
-  recorridosMes: [], // todos los recorridos del mes seleccionado (ya filtrados por área/inspector)
-  visibles: POR_PAGINA, // cuántos de recorridosMes se están mostrando
+  inspector: null, // {uid, texto} elegido en el buscador
 };
 
 /* ---------------------------------------------------------
@@ -108,57 +88,35 @@ protegerPagina({}, async ({ user, perfil }) => {
     document
       .querySelectorAll('a[href="admin.html"]')
       .forEach((enlace) => enlace.classList.add("oculto"));
-    campoFiltroInspector.classList.add("oculto");
-  } else {
-    campoFiltroInspector.classList.remove("oculto");
   }
-
-  await Promise.all([
-    poblarAreas(),
-    estado.esGestor ? poblarInspectores() : Promise.resolve(),
-  ]);
+  // El inspector solo ve lo suyo: buscar por inspector no le sirve.
+  campoInspector.classList.toggle("oculto", !estado.esGestor);
 
   filtroMes.value = mesActualISO();
-
-  const idVerPorUrl = new URLSearchParams(window.location.search).get("ver");
-  if (idVerPorUrl) {
-    await mostrarDetalle(idVerPorUrl);
-  } else {
-    await cargarLista();
-  }
+  poblarAreas();
+  await navegacion.segunUrl();
 });
 
 btnSalir.addEventListener("click", () => cerrarSesion());
+btnVolver.addEventListener("click", () => navegacion.volver());
 
-btnFiltrar.addEventListener("click", () => cargarLista());
+/* ---------------------------------------------------------
+   Filtros: se aplican al cambiarlos
+   --------------------------------------------------------- */
+
+[filtroMes, filtroArea, filtroTurno].forEach((campo) =>
+  campo.addEventListener("change", () => lista.consultarPronto())
+);
 
 btnLimpiarFiltros.addEventListener("click", () => {
   filtroMes.value = mesActualISO();
   filtroArea.value = "";
-  filtroInspector.value = "";
-  filtroBusqueda.value = "";
-  cargarLista();
+  filtroTurno.value = "";
+  estado.inspector = null;
+  buscador.limpiar();
+  lista.segmento = "";
+  lista.consultar();
 });
-
-filtroBusqueda.addEventListener("input", () => {
-  estado.visibles = POR_PAGINA;
-  renderLista(recorridosFiltradosPorBusqueda());
-});
-
-btnCargarMas.addEventListener("click", () => {
-  estado.visibles += POR_PAGINA;
-  renderLista(recorridosFiltradosPorBusqueda());
-});
-
-btnVolver.addEventListener("click", () => {
-  history.replaceState(null, "", "inspecciones.html");
-  vistaDetalle.classList.add("oculto");
-  vistaLista.classList.remove("oculto");
-});
-
-/* ---------------------------------------------------------
-   Filtros
-   --------------------------------------------------------- */
 
 async function poblarAreas() {
   try {
@@ -175,252 +133,134 @@ async function poblarAreas() {
   }
 }
 
-/**
- * Llena el filtro por inspector. Incluye a TODOS los usuarios, no solo a los
- * de rol "inspector": los gestores (admin y coordinador) también ejecutan
- * inspecciones, así que filtrarlos fuera ocultaría sus registros.
- */
-async function poblarInspectores() {
-  try {
-    const usuarios = await listarUsuarios();
-    const ordenados = [...usuarios].sort((a, b) =>
-      (a.nombre || "").localeCompare(b.nombre || "")
-    );
-    for (const usuario of ordenados) {
-      const opcion = document.createElement("option");
-      opcion.value = usuario.uid;
-      const nombre = usuario.nombre || usuario.email || usuario.uid;
-      opcion.textContent = esRolDeGestion(usuario.rol)
-        ? `${nombre} (${etiquetaRol(usuario.rol)})`
-        : nombre;
-      filtroInspector.appendChild(opcion);
-    }
-  } catch (error) {
-    console.error("No se pudieron cargar los inspectores:", error);
-  }
-}
+// Los usuarios se leen la primera vez que se busca, no al abrir. Van TODOS,
+// no solo los de rol "inspector": los gestores también inspeccionan.
+let usuarios = [];
+const buscador = crearBuscador({
+  campo: document.getElementById("filtro-busqueda"),
+  lista: document.getElementById("sugerencias"),
+  preparar: async () => { usuarios = await listarUsuarios(); },
+  opciones: (texto) => usuarios
+    .map((u) => ({ uid: u.uid, texto: u.nombre || u.email || u.uid, etiqueta: etiquetaRol(u.rol) }))
+    .filter((u) => sinTildes(u.texto).includes(sinTildes(texto)))
+    .sort((a, b) => a.texto.localeCompare(b.texto))
+    .slice(0, 6),
+  alElegir(opcion) {
+    estado.inspector = opcion;
+    lista.consultar();
+  },
+});
 
 function leerFiltros() {
-  const filtros = {};
-
-  // Un inspector siempre queda restringido a sus propios recorridos,
-  // sin importar lo que intente enviar el cliente (reforzado además por las reglas de Firestore).
-  if (!estado.esGestor) {
-    filtros.inspectorUid = estado.usuario.uid;
-  } else if (filtroInspector.value) {
-    filtros.inspectorUid = filtroInspector.value;
-  }
-
   const mesISO = filtroMes.value || mesActualISO();
   const [anio, mes] = mesISO.split("-").map(Number);
-  const ultimoDia = new Date(anio, mes, 0).getDate();
-  filtros.desde = new Date(`${mesISO}-01T00:00:00`);
-  filtros.hasta = new Date(`${mesISO}-${String(ultimoDia).padStart(2, "0")}T23:59:59`);
-  filtros.max = MAXIMO_MES;
-
-  return filtros;
+  // Un inspector siempre queda restringido a sus propios recorridos
+  // (reforzado además por las reglas de Firestore).
+  const soloDe = estado.esGestor ? "" : estado.usuario.uid;
+  return {
+    soloDe,
+    inspectorUid: soloDe || estado.inspector?.uid || "",
+    turno: filtroTurno.value,
+    area: filtroArea.value,
+    desde: new Date(anio, mes - 1, 1),
+    hasta: new Date(anio, mes, 0, 23, 59, 59, 999),
+    bajas: lista.segmento === "bajas",
+  };
 }
 
-/** Filtra en memoria por el término de búsqueda (inspector, turno o área). */
-function recorridosFiltradosPorBusqueda() {
-  const termino = filtroBusqueda.value.trim().toLowerCase();
-  if (!termino) return estado.recorridosMes;
-  return estado.recorridosMes.filter((insp) => {
-    const areas = Object.keys(insp.areas || {}).join(" ").toLowerCase();
-    return (
-      String(insp.inspectorNombre || "").toLowerCase().includes(termino) ||
-      String(insp.turno ?? "").toLowerCase().includes(termino) ||
-      areas.includes(termino)
-    );
-  });
-}
+const nombreMes = () =>
+  new Date(`${filtroMes.value || mesActualISO()}-15T12:00:00`).toLocaleDateString("es-GT", { month: "long", year: "numeric" });
 
 /* ---------------------------------------------------------
-   Listado + resumen
-   Cada fila es UN recorrido completo (todas sus áreas), sea borrador o
-   ya enviado: se distinguen con una insignia verde en vez de ir en una
-   sección aparte. El filtro por área se aplica del lado del cliente,
-   porque las áreas ahora viven anidadas dentro de cada documento.
+   Lista: cada fila es UN recorrido completo (todas sus áreas), sea
+   borrador o ya enviado; el borrador se distingue con una insignia.
    --------------------------------------------------------- */
 
-async function cargarLista() {
-  mostrarEsqueleto(listaInspecciones, 3);
-  zonaResumen.classList.add("oculto");
-  estado.visibles = POR_PAGINA;
+const esBorrador = (insp) => insp.estado === "borrador";
+const procesos = (insp) => Object.keys(insp.areas || {}).sort();
 
-  const huboFiltroExtra = Boolean(filtroArea.value || filtroInspector.value || filtroBusqueda.value.trim());
-  btnLimpiarFiltros.classList.toggle("oculto", !huboFiltroExtra && filtroMes.value === mesActualISO());
+function selloCumplimiento(insp) {
+  if (esBorrador(insp)) return '<span class="hist__sello hist__sello--pendiente">Por terminar</span>';
+  const porcentaje = insp.resultado?.porcentajeCumplimiento ?? 0;
+  const { etiqueta, icono, estado: nivel } = clasificarCumplimiento(porcentaje);
+  const clase = nivel === "critico" ? "hist__sello--no" : nivel === "alerta" ? "hist__sello--alerta" : "";
+  return `<span class="hist__sello ${clase}" title="${etiqueta}">${icono}${porcentaje}%</span>`;
+}
 
-  const filtros = leerFiltros();
+// Un borrador se descarta desde la lista (no tiene detalle): su autor o un
+// gestor. Lo ya enviado lo elimina un gestor desde el detalle.
+const botonDescartar = (insp) =>
+  esBorrador(insp) && (estado.esGestor || insp.inspectorUid === estado.usuario.uid)
+    ? '<button type="button" class="hist__quitar" data-accion="eliminar">Eliminar</button>' : "";
 
+const lista = crearLista({
+  raiz: document.querySelector(".hist"),
+  traer: (cantidad, cursor) => inspecciones.pagina(leerFiltros(), cantidad, cursor),
+  // Por proceso no hay conteo posible en el servidor (ver consultas-historial.js).
+  contar: () => (filtroArea.value ? null : resumenInspecciones(leerFiltros())),
+  hayFiltros: () => Boolean(filtroArea.value || filtroTurno.value || estado.inspector || filtroMes.value !== mesActualISO()),
+  titulo(total, conteos) {
+    const cifra = total === null ? "Inspecciones" : `${total} ${total === 1 ? "inspección" : "inspecciones"}`;
+    const promedio = conteos?.promedio === null || conteos?.promedio === undefined ? ""
+      : ` <span class="hist__dato">· ${Math.round(conteos.promedio * 10) / 10}% de cumplimiento promedio</span>`;
+    return `${cifra} en ${escaparHtml(nombreMes())}${lista.segmento ? "" : promedio}`;
+  },
+  vacio: () => (lista.segmento ? `Ninguna inspección quedó bajo ${UMBRAL_BAJO}% con estos filtros.` : "No hay inspecciones con estos filtros."),
+  claseFila: (insp) => (!esBorrador(insp) && (insp.resultado?.porcentajeCumplimiento ?? 0) < UMBRAL_BAJO ? "hist__tr--no" : ""),
+  filaTabla: (insp) => `
+    <td>${fechaLista(insp.fechaInspeccion)}</td>
+    <td>${escaparHtml(String(insp.turno ?? "—"))}</td>
+    <td>${escaparHtml(insp.inspectorNombre || "—")}</td>
+    <td title="${escaparHtml(procesos(insp).join(", "))}"><strong>${procesos(insp).length}</strong> · ${escaparHtml(procesos(insp).join(", ") || "—")}</td>
+    <td>${selloCumplimiento(insp)}</td>
+    <td>${botonDescartar(insp)}<button type="button" class="hist__ver" data-accion="ver" aria-label="${esBorrador(insp) ? "Continuar" : "Ver"} recorrido del ${fechaLista(insp.fechaInspeccion)}, turno ${escaparHtml(String(insp.turno ?? ""))}">›</button></td>`,
+  filaMovil: (insp) => `
+    <span class="hist__fila-texto">
+      <span class="hist__fila-titulo"><strong>${fechaLista(insp.fechaInspeccion)}</strong> · Turno ${escaparHtml(String(insp.turno ?? "—"))}</span>
+      <span class="hist__fila-cliente">${escaparHtml(insp.inspectorNombre || "—")}</span>
+      <span class="hist__fila-meta">${procesos(insp).length} procesos: ${escaparHtml(procesos(insp).join(", ") || "—")}</span>
+    </span>${botonDescartar(insp)}${selloCumplimiento(insp)}`,
+  abrir: (insp) => (esBorrador(insp) ? continuarBorrador(insp) : navegacion.abrir(insp.id)),
+  accion: (insp) => borrarInspeccion(insp),
+});
+
+function continuarBorrador(insp) {
+  const datos = { fecha: insp.fechaInspeccion || "", turno: String(insp.turno ?? "") };
+  // Respaldo por si el servidor local reescribe la URL (quita ".html") y en
+  // esa redirección se pierde el query string: index.html lo usa si llega
+  // sin parámetros.
   try {
-    const recorridos = await listarRecorridos(filtros);
-    estado.recorridosMes = filtroArea.value
-      ? recorridos.filter((insp) => insp.areas && filtroArea.value in insp.areas)
-      : recorridos;
-
-    renderResumen(estado.recorridosMes.filter((i) => i.estado === "enviada"));
-    renderLista(recorridosFiltradosPorBusqueda());
-  } catch (error) {
-    console.error("Error al listar recorridos:", error);
-    mostrarErrorEn(
-      listaInspecciones,
-      `No se pudieron cargar las inspecciones. ${error.message || "Intenta de nuevo."}`
-    );
+    localStorage.setItem("sigfo115_continuar_recorrido", JSON.stringify(datos));
+  } catch {
+    /* localStorage no disponible: la URL normal debería bastar */
   }
+  location.href = `/hub/sig-fo-115/index.html?${new URLSearchParams(datos)}`;
 }
 
-function renderResumen(enviadas) {
-  if (enviadas.length === 0) {
-    zonaResumen.classList.add("oculto");
-    return;
-  }
-
-  const total = enviadas.length;
-  const sumaPorcentaje = enviadas.reduce(
-    (acc, i) => acc + (i.resultado?.porcentajeCumplimiento || 0),
-    0
-  );
-  const promedio = Math.round((sumaPorcentaje / total) * 10) / 10;
-  const bajos = enviadas.filter(
-    (i) => (i.resultado?.porcentajeCumplimiento || 0) < 75
-  ).length;
-  const ultima = enviadas[0]?.enviadaEn;
-
-  resumenTotal.textContent = String(total);
-  resumenPromedio.textContent = `${promedio}%`;
-  resumenBajos.textContent = String(bajos);
-  resumenUltima.textContent = ultima ? formatearFecha(ultima) : "—";
-
-  zonaResumen.classList.remove("oculto");
-}
-
-function renderLista(recorridosFiltrados) {
-  tituloHistorial.textContent = `${recorridosFiltrados.length} inspección${recorridosFiltrados.length === 1 ? "" : "es"} este mes`;
-
-  if (recorridosFiltrados.length === 0) {
-    mostrarVacio(listaInspecciones, "No hay inspecciones que coincidan con los filtros.");
-    btnCargarMas.classList.add("oculto");
-    return;
-  }
-
-  const recorridos = recorridosFiltrados.slice(0, estado.visibles);
-  btnCargarMas.classList.toggle("oculto", recorridos.length >= recorridosFiltrados.length);
-
-  listaInspecciones.innerHTML = "";
-  for (const insp of recorridos) {
-    const esBorrador = insp.estado === "borrador";
-    const porcentaje = insp.resultado?.porcentajeCumplimiento ?? 0;
-    const { etiqueta } = clasificarCumplimiento(porcentaje);
-    const nombreInspector = insp.inspectorNombre || "";
-    const areasCubiertas = Object.keys(insp.areas || {}).sort();
-    // Un gestor puede borrar cualquier registro (borrador o ya enviado);
-    // un inspector solo puede descartar sus propios borradores.
-    const puedeBorrar = estado.esGestor
-      ? true
-      : esBorrador && insp.inspectorUid === estado.usuario.uid;
-
-    const item = document.createElement("a");
-    item.className = "item-inspeccion";
-    item.href = esBorrador
-      // Ruta absoluta: el recorrido de SIG-FO-115 vive en sig-fo-115/index.html.
-      // Antes decía "nueva-inspeccion.html" (heredado de cuando la app estaba
-      // en la raíz del sitio); desde esta página, que ya está DENTRO de
-      // sig-fo-115/, esa ruta relativa apuntaba a sig-fo-115/nueva-inspeccion.html,
-      // que no existe -> 404 al pulsar "Continuar" en un borrador.
-      ? `/hub/sig-fo-115/index.html?${new URLSearchParams({
-          fecha: insp.fechaInspeccion || "",
-          turno: String(insp.turno ?? ""),
-        }).toString()}`
-      : `inspecciones.html?ver=${insp.id}`;
-
-    // Respaldo por si el servidor local reescribe la URL (quita ".html")
-    // y en esa redirección se pierde el query string: se guarda lo mismo
-    // en localStorage justo antes de navegar, y nueva-inspeccion.html lo
-    // usa si llega sin parámetros en la URL. En un servidor que sí
-    // conserva el query string esto no hace nada (los parámetros llegan
-    // igual y tienen prioridad).
-    if (esBorrador) {
-      item.addEventListener("click", () => {
-        try {
-          localStorage.setItem(
-            "sigfo115_continuar_recorrido",
-            JSON.stringify({ fecha: insp.fechaInspeccion || "", turno: String(insp.turno ?? "") })
-          );
-        } catch {
-          /* localStorage no disponible: sin respaldo, pero la URL normal debería bastar */
-        }
-      });
-    }
-    item.innerHTML = `
-      <span class="avatar" aria-hidden="true">${escaparHtml(iniciales(nombreInspector))}</span>
-      <div class="item-inspeccion__info">
-        <div class="item-inspeccion__area">
-          Turno ${escaparHtml(String(insp.turno ?? "—"))} ·
-          ${escaparHtml(formatearFechaISOCorta(insp.fechaInspeccion))}
-        </div>
-        <div class="item-inspeccion__meta">
-          ${areasCubiertas.length} proceso(s): ${escaparHtml(areasCubiertas.join(", ") || "—")}
-        </div>
-        <div class="item-inspeccion__meta">${escaparHtml(nombreInspector)}</div>
-      </div>
-      ${
-        esBorrador
-          ? '<span class="badge badge-exito">Pendiente de terminar</span>'
-          : medidorCumplimiento(porcentaje, { tam: 50, grosor: 5, clase: "medidor--sm" })
-      }
-    `;
-
-    // El estado también viaja como texto para lectores de pantalla.
-    item.setAttribute(
-      "aria-label",
-      esBorrador
-        ? `Recorrido turno ${insp.turno}, pendiente de terminar`
-        : `Recorrido turno ${insp.turno}, ${formatearFechaISOCorta(
-            insp.fechaInspeccion
-          )}, cumplimiento ${porcentaje} por ciento, ${etiqueta}`
-    );
-
-    if (!esBorrador) {
-      item.addEventListener("click", (evento) => {
-        evento.preventDefault();
-        history.pushState(null, "", `inspecciones.html?ver=${insp.id}`);
-        mostrarDetalle(insp.id);
-      });
-    }
-
-    if (puedeBorrar) {
-      const fila = document.createElement("div");
-      fila.className = "item-inspeccion-fila";
-      fila.appendChild(item);
-
-      const btnBorrar = document.createElement("button");
-      btnBorrar.type = "button";
-      btnBorrar.className = "btn btn-peligro btn-sm btn-ancho-auto";
-      btnBorrar.textContent = "Eliminar";
-      btnBorrar.addEventListener("click", () => borrarInspeccion(insp));
-      fila.appendChild(btnBorrar);
-
-      listaInspecciones.appendChild(fila);
-    } else {
-      listaInspecciones.appendChild(item);
-    }
-  }
-}
+const navegacion = crearNavegacion({
+  pagina: "inspecciones.html",
+  mostrarDetalle,
+  mostrarLista() {
+    vistaDetalle.classList.add("oculto");
+    vistaLista.classList.remove("oculto");
+    return lista.mostrar();
+  },
+});
 
 /** @returns {Promise<boolean>} true si se eliminó, false si se canceló o falló. */
 async function borrarInspeccion(insp) {
-  const esBorrador = insp.estado === "borrador";
   const etiquetaRecorrido = `turno ${insp.turno} del ${formatearFechaISOCorta(insp.fechaInspeccion)}`;
-  const advertencia = esBorrador
+  const advertencia = esBorrador(insp)
     ? `¿Eliminar el borrador del recorrido de ${etiquetaRecorrido}? Se perderá todo el avance guardado.`
     : `¿Eliminar el recorrido ya enviado de ${etiquetaRecorrido}? Esto borra el registro definitivo y no se puede deshacer.`;
   if (!confirm(advertencia)) return false;
 
   try {
     await eliminarInspeccion(insp.id);
-    mostrarToast(esBorrador ? "Borrador eliminado." : "Recorrido eliminado.", "exito");
-    cargarLista();
+    mostrarToast(esBorrador(insp) ? "Borrador eliminado." : "Recorrido eliminado.", "exito");
+    inspecciones.olvidar();
+    lista.quitar(insp.id);
+    if (!navegacion.idEnUrl()) lista.mostrar();
     return true;
   } catch (error) {
     console.error("No se pudo eliminar el recorrido:", error);
@@ -440,7 +280,9 @@ async function mostrarDetalle(id) {
   mostrarCarga(detalleContenido, "Cargando inspección…");
 
   try {
-    const recorrido = await obtenerInspeccion(id);
+    // Si se abrió desde la lista, ya está leído.
+    const recorrido = lista.buscar(id) || await obtenerInspeccion(id);
+    if (navegacion.idEnUrl() !== id) return;
     if (!recorrido) {
       mostrarErrorEn(detalleContenido, "La inspección no existe o fue eliminada.");
       return;
@@ -451,6 +293,7 @@ async function mostrarDetalle(id) {
       recorrido.version
     );
 
+    if (navegacion.idEnUrl() !== id) return;
     renderDetalle(recorrido, version);
 
     // Solo un gestor puede eliminar desde el detalle (cualquier recorrido);
@@ -459,7 +302,7 @@ async function mostrarDetalle(id) {
       btnEliminarDetalle.classList.remove("oculto");
       btnEliminarDetalle.onclick = async () => {
         const eliminado = await borrarInspeccion(recorrido);
-        if (eliminado) btnVolver.click();
+        if (eliminado) navegacion.volver();
       };
     }
   } catch (error) {
@@ -473,7 +316,7 @@ function renderDetalle(insp, version) {
   const porcentaje = r.porcentajeCumplimiento ?? 0;
   const { etiqueta, icono, estado: nivel } = clasificarCumplimiento(porcentaje);
   const colorInk = `var(--estado-${nivel}-ink)`;
-  const esBorrador = insp.estado === "borrador";
+  const pendiente = esBorrador(insp);
 
   // Cifra protagonista: el cumplimiento GLOBAL del recorrido completo,
   // no de un solo proceso.
@@ -482,9 +325,9 @@ function renderDetalle(insp, version) {
       <div class="texto-centro" style="padding: var(--e3) 0 var(--e4);">
         <div class="cifra-hero" style="color:${colorInk};">${porcentaje}%</div>
         <span class="badge badge-${
-          esBorrador ? "exito" : nivel === "bien" ? "exito" : nivel === "alerta" ? "alerta" : "error"
+          pendiente ? "exito" : nivel === "bien" ? "exito" : nivel === "alerta" ? "alerta" : "error"
         }" style="margin-top: var(--e2);">
-          ${esBorrador ? "" : icono}${escaparHtml(esBorrador ? "Pendiente de terminar" : etiqueta)}
+          ${pendiente ? "" : icono}${escaparHtml(pendiente ? "Pendiente de terminar" : etiqueta)}
         </span>
         <p class="texto-suave texto-xs" style="margin-top: var(--e2);">
           Cumplimiento ponderado del recorrido completo
