@@ -309,54 +309,87 @@ function puedeEditar(registro) {
   return estado.esAdmin || registro.inspectorUid === estado.usuario.uid;
 }
 
-function fichaHtml(etiqueta, valor) {
+const ICONO_SI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+const ICONO_NO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>';
+
+function datoHtml(etiqueta, valor, clase = "") {
   return `
-    <div class="ficha">
-      <div class="ficha__etiqueta">${escaparHtml(etiqueta)}</div>
-      <div class="ficha__valor">${escaparHtml(valor || "—")}</div>
+    <div class="detalle__dato ${clase}">
+      <dt>${escaparHtml(etiqueta)}</dt>
+      <dd>${escaparHtml(valor || "—")}</dd>
     </div>`;
 }
 
+function respuestaHtml(r) {
+  return `
+    <li class="detalle__respuesta ${r.valor ? "" : "detalle__respuesta--no"} ${String(r.texto || "").length > 28 ? "detalle__respuesta--larga" : ""}">
+      <span class="detalle__icono">${r.valor ? ICONO_SI : ICONO_NO}</span>
+      <span class="detalle__texto">${escaparHtml(r.texto)}</span>
+      <strong>${r.valor ? "SÍ" : "NO"}</strong>
+    </li>`;
+}
+
+/** Resumen del veredicto: "7 de 7 puntos cumplen" / "1 de 7 puntos no cumple". */
+function resumenRespuestas(respuestas) {
+  const total = respuestas.length;
+  if (!total) return "Sin preguntas individuales guardadas";
+  const fallas = respuestas.filter((r) => !r.valor).length;
+  if (!fallas) return `${total} de ${total} puntos cumplen`;
+  return `${fallas} de ${total} puntos no cumple${fallas === 1 ? "" : "n"}`;
+}
+
+// Posición de la lista al abrir un detalle, para volver al mismo renglón.
+let scrollLista = 0;
+
+/**
+ * Detalle pensado para verse completo sin desplazar la página: datos y
+ * observaciones a un lado, las respuestas al otro (en el celular, apilados
+ * y compactos) y las acciones en la barra de arriba, siempre a la vista.
+ */
 function abrirDetalle(id) {
   const registro = estado.registrosDelMes.find((r) => r.id === id);
   if (!registro) return;
+  if (!estado.detalleId) scrollLista = window.scrollY;
   estado.detalleId = id;
 
   vistaLista.classList.add("oculto");
   vistaDetalle.classList.remove("oculto");
+  window.scrollTo(0, 0);
+
+  const respuestas = registro.respuestas || [];
+  const cumple = Boolean(registro.limpiezaSanitizacion);
 
   detalleContenido.innerHTML = `
-    <div class="flex-entre mb-2">
-      <h2 class="tarjeta__titulo mb-0" style="font-size: var(--txt-xl);">${escaparHtml(registro.maquina)} ${badgeCorregido(registro)}</h2>
-      ${badgeLimpieza(registro)}
+    <header class="detalle__cabecera ${cumple ? "" : "detalle__cabecera--no"}">
+      <span class="detalle__sello">${cumple ? ICONO_SI : ICONO_NO}</span>
+      <div class="detalle__titulos">
+        <h2>${escaparHtml(registro.maquina)} ${badgeCorregido(registro)}</h2>
+        <p>Limpieza y sanitización: <strong>${cumple ? "SÍ" : "NO"}</strong> · ${resumenRespuestas(respuestas)}</p>
+      </div>
+    </header>
+    <div class="detalle__cuerpo ${respuestas.length ? "" : "detalle__cuerpo--simple"}">
+      <div class="detalle__datos">
+        <dl>
+          ${datoHtml("Fecha", formatearFechaCorta(registro.fecha))}
+          ${datoHtml("Turno", String(registro.turno))}
+          ${datoHtml("Orden", registro.ordenNo)}
+          ${datoHtml("Cliente", registro.cliente, "detalle__dato--ancho detalle__dato--fila")}
+          ${datoHtml("Inspector", registro.inspectorNombre, "detalle__dato--ancho detalle__dato--fila")}
+          ${registro.observaciones ? datoHtml("Observaciones", registro.observaciones, "detalle__dato--ancho detalle__dato--nota") : ""}
+        </dl>
+      </div>
+      ${respuestas.length ? `
+        <section class="detalle__respuestas" aria-label="Limpieza y Sanitización">
+          <h3>Limpieza y Sanitización</h3>
+          <ul>${respuestas.map(respuestaHtml).join("")}</ul>
+        </section>` : ""}
     </div>
-    <div class="fichas mb-3" style="grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));">
-      ${fichaHtml("Fecha", formatearFechaCorta(registro.fecha))}
-      ${fichaHtml("Turno", String(registro.turno))}
-      ${fichaHtml("Orden", registro.ordenNo)}
-      ${fichaHtml("Cliente", registro.cliente)}
-      ${fichaHtml("Inspector", registro.inspectorNombre)}
-    </div>
-    ${(registro.respuestas || []).length ? `
-      <h3 class="tarjeta__titulo" style="font-size: var(--txt-md); margin-top: var(--e5, 20px);">Limpieza y Sanitización</h3>
-      <div class="editor-lista mb-3">
-        ${registro.respuestas.map((r) => `
-          <div class="editor-item" style="border-left: 3px solid ${r.valor ? "var(--bien)" : "var(--mal)"}; border-radius: 0 var(--r-md) var(--r-md) 0;">
-            <div class="flex-entre">
-              <div>${escaparHtml(r.texto)}</div>
-              <span class="badge ${r.valor ? "badge-si" : "badge-no"}">${r.valor ? "SÍ" : "NO"}</span>
-            </div>
-          </div>`).join("")}
-      </div>` : ""}
-    ${registro.observaciones ? `
-      <h3 class="tarjeta__titulo" style="font-size: var(--txt-md); margin-top: var(--e5, 20px);">Observaciones</h3>
-      <p class="mb-0">${escaparHtml(registro.observaciones)}</p>` : ""}
   `;
 
   const permitido = puedeEditar(registro);
   detalleAcciones.innerHTML = `
-    ${permitido ? `<button type="button" class="btn btn-secundario btn-ancho-auto" id="btn-editar-detalle">Editar registro</button>` : ""}
-    ${estado.esAdmin ? `<button type="button" class="btn btn-peligro btn-ancho-auto" id="btn-eliminar-detalle">Eliminar registro</button>` : ""}
+    ${permitido ? `<button type="button" class="btn btn-secundario btn-sm btn-ancho-auto" id="btn-editar-detalle"><span>Editar<span class="detalle-barra__extra"> registro</span></span></button>` : ""}
+    ${estado.esAdmin ? `<button type="button" class="btn btn-peligro btn-sm btn-ancho-auto" id="btn-eliminar-detalle"><span>Eliminar<span class="detalle-barra__extra"> registro</span></span></button>` : ""}
   `;
   const btnEditarDetalle = document.getElementById("btn-editar-detalle");
   if (btnEditarDetalle) btnEditarDetalle.addEventListener("click", () => abrirModalEditar(id));
@@ -370,6 +403,7 @@ function cerrarDetalle() {
   estado.detalleId = null;
   vistaDetalle.classList.add("oculto");
   vistaLista.classList.remove("oculto");
+  window.scrollTo(0, scrollLista);
   history.pushState(null, "", "historial.html");
 }
 

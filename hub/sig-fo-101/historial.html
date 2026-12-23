@@ -91,15 +91,13 @@
       </div>
 
       <div id="vista-detalle" class="oculto">
-        <div class="grupo-botones" style="margin-bottom: 14px;">
-          <button type="button" id="btn-volver-detalle" class="btn btn-secundario btn-sm btn-ancho-auto">
-            ← Volver al historial
+        <div class="detalle-barra">
+          <button type="button" id="btn-volver-detalle" class="btn btn-texto btn-sm">
+            ← <span>Volver<span class="detalle-barra__extra"> al historial</span></span>
           </button>
+          <div class="detalle-barra__acciones" id="detalle-acciones"></div>
         </div>
-        <section class="tarjeta">
-          <div id="detalle-contenido"></div>
-          <div class="grupo-botones" id="detalle-acciones" style="margin-top: 18px;"></div>
-        </section>
+        <article class="tarjeta detalle" id="detalle-contenido" aria-label="Detalle de la liberación"></article>
       </div>
     </main>
 
