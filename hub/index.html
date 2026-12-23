@@ -6,7 +6,6 @@
   <!-- Base fija (no calculada en tiempo de ejecución): el servidor local a
        veces sirve esta carpeta sin barra final o recorta la extensión .html
        de la URL, y eso rompe la resolución de enlaces/rutas relativas
-       (incluidos los que arma hub.js por JS, ej. tarjeta.dataset.formatNew).
        Al fijar la base aquí, siempre se resuelve bien sin importar cómo la
        URL haya quedado en la barra de direcciones. -->
   <base href="/hub/" />
@@ -17,15 +16,15 @@
        /hub/archivo sin extensión, lo que rompe las rutas relativas de CSS/JS
        según en qué URL haya quedado la página. Con ruta absoluta desde la
        raíz del sitio esto no importa. -->
-  <link rel="stylesheet" href="/css/estilos.css" />
+  <link rel="stylesheet" href="/css/estilos.css?v=20261223_05" />
 </head>
 <body class="tema-hub">
   <div class="app-shell">
     <header class="app-header">
       <div class="app-header__marca">
-        <a href="index.html" class="app-header__logo" style="text-decoration: none; color: inherit;">PPR</a>
+        <a href="index.html" class="app-header__logo" style="text-decoration: none; color: inherit;">SGI</a>
         <div class="app-header__titulos">
-          <div class="titulo">Inicio</div>
+          <div class="titulo">COGUSA · SGI</div>
           <div class="subtitulo" id="texto-usuario">—</div>
         </div>
       </div>
@@ -35,7 +34,8 @@
             type="button"
             class="avatar avatar--claro avatar--sm perfil-menu__disparador"
             id="avatar-usuario"
-            aria-haspopup="true"
+            aria-label="Menú de tu perfil"
+            aria-controls="perfil-menu-panel"
             aria-expanded="false"
           >—</button>
           <div class="perfil-menu__panel oculto" id="perfil-menu-panel">
@@ -49,244 +49,81 @@
       </div>
     </header>
 
-    <main class="app-main app-main--ancho">
-      <div class="mb-4">
-        <h1 style="font-size: var(--txt-2xl); font-weight: 800; color: var(--tinta); margin-bottom: var(--e1);">
-          Formatos de Inspección y Registro
-        </h1>
-        <p class="texto-suave texto-sm mb-0">
-          Selecciona un formato para iniciar un nuevo registro o consultar sus datos e inspecciones previas.
-        </p>
-      </div>
-
-      <div class="editor-lista" style="gap: var(--e4);">
-
-        <!-- Tarjeta SIG-FO-115 -->
-        <article
-          class="tarjeta tarjeta-hover"
-          data-formato-tarjeta
-          data-format-id="sig-fo-115"
-          data-format-name="SIG-FO-115 · Cumplimiento de PPRs"
-          data-format-new="sig-fo-115/index.html"
-          data-format-history="sig-fo-115/inspecciones.html"
-          style="cursor: pointer; display: flex; align-items: center; gap: var(--e4);"
-        >
-          <span class="avatar" aria-hidden="true" style="background:var(--marino-700); color:#fff; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center;">
-            <svg class="icono" style="width: 24px; height: 24px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>
-          </span>
-          <div style="flex: 1; min-width: 0;">
-            <div style="font-weight: 800; font-size: var(--txt-lg); color: var(--tinta);">SIG-FO-115 · Lista de PPRs</div>
-            <div class="texto-suave texto-sm">Lista de verificación de cumplimiento de prerrequisitos por proceso y área.</div>
-          </div>
-          <span aria-hidden="true" style="font-size:20px; color: var(--tinta-3); flex:none;">→</span>
-        </article>
-
-        <!-- Tarjeta SIG-FO-101 -->
-        <article
-          class="tarjeta tarjeta-hover"
-          data-formato-tarjeta
-          data-format-id="sig-fo-101"
-          data-format-name="SIG-FO-101 · Liberación de Imprentas"
-          data-format-new="sig-fo-101/index.html"
-          data-format-history="sig-fo-101/historial.html"
-          style="cursor: pointer; display: flex; align-items: center; gap: var(--e4);"
-        >
-          <span class="avatar" aria-hidden="true" style="background:var(--dorado-600); color:#241a05; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center;">
-            <svg class="icono" style="width: 24px; height: 24px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-          </span>
-          <div style="flex: 1; min-width: 0;">
-            <div style="font-weight: 800; font-size: var(--txt-lg); color: var(--tinta);">SIG-FO-101 · Liberación de Imprentas</div>
-            <div class="texto-suave texto-sm">Liberación de máquinas e inspección de inicio de trabajo de imprenta.</div>
-          </div>
-          <span aria-hidden="true" style="font-size:20px; color: var(--tinta-3); flex:none;">→</span>
-        </article>
-
-        <!-- Tarjeta Liberación de Contenedores -->
-        <article
-          class="tarjeta tarjeta-hover"
-          data-formato-tarjeta
-          data-format-id="liberacion-contenedores"
-          data-format-name="Liberación de Contenedores"
-          data-format-new="inspeccion-furgon-3d/index.html"
-          data-format-history="verificacion-transporte/historial.html"
-          style="cursor: pointer; display: flex; align-items: center; gap: var(--e4);"
-        >
-          <span class="avatar" aria-hidden="true" style="background:var(--marino-700); color:#fff; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center;">
-            <svg class="icono" style="width: 24px; height: 24px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="14" height="12" rx="1"/><path d="M16 11h3l3 3v5h-6"/><circle cx="6.5" cy="19.5" r="1.8"/><circle cx="18" cy="19.5" r="1.8"/></svg>
-          </span>
-          <div style="flex: 1; min-width: 0;">
-            <div style="font-weight: 800; font-size: var(--txt-lg); color: var(--tinta);">Liberación de Contenedores</div>
-            <div class="texto-suave texto-sm">Inspección interactiva 3D y liberación de contenedores, camiones y furgones, LOG-FO-101.</div>
-          </div>
-          <span aria-hidden="true" style="font-size:20px; color: var(--tinta-3); flex:none;">→</span>
-        </article>
-
-        <!-- Tarjeta SIG-FO-111 -->
-        <article
-          class="tarjeta tarjeta-hover"
-          data-formato-tarjeta
-          data-format-id="sig-fo-111"
-          data-format-name="SIG-FO-111 · Vidrio y Plástico Quebradizo"
-          data-format-new="vidrio-plastico/index.html"
-          data-format-history="vidrio-plastico/historial.html"
-          style="cursor: pointer; display: flex; align-items: center; gap: var(--e4);"
-        >
-          <span class="avatar" aria-hidden="true" style="background:var(--dorado-600); color:#241a05; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center;">
-            <svg class="icono" style="width: 24px; height: 24px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14l-1.5 9a4 4 0 0 1-4 3H10.5a4 4 0 0 1-4-3L5 3Z"/><path d="M12 15v6"/><path d="M8 21h8"/></svg>
-          </span>
-          <div style="flex: 1; min-width: 0;">
-            <div style="font-weight: 800; font-size: var(--txt-lg); color: var(--tinta);">SIG-FO-111 · Vidrio y Plástico</div>
-            <div class="texto-suave texto-sm">Inspección mensual de vidrio y plástico quebradizo por punto, con tipo de riesgo y acción requerida.</div>
-          </div>
-          <span aria-hidden="true" style="font-size:20px; color: var(--tinta-3); flex:none;">→</span>
-        </article>
-
-        <!-- Tarjeta SIG-FO-118 -->
-        <article
-          class="tarjeta tarjeta-hover"
-          data-formato-tarjeta
-          data-format-id="sig-fo-118"
-          data-format-name="SIG-FO-118 · Inspección de Tarimas"
-          data-format-new="sig-fo-118/index.html"
-          data-format-history="sig-fo-118/historial.html"
-          style="cursor: pointer; display: flex; align-items: center; gap: var(--e4);"
-        >
-          <span class="avatar" aria-hidden="true" style="background:var(--marino-700); color:#fff; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center;">
-            <svg class="icono" style="width: 24px; height: 24px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="4" rx="1"/><rect x="3" y="10" width="18" height="4" rx="1"/><path d="M5 14v6M12 14v6M19 14v6"/></svg>
-          </span>
-          <div style="flex: 1; min-width: 0;">
-            <div style="font-weight: 800; font-size: var(--txt-lg); color: var(--tinta);">SIG-FO-118 · Inspección de Tarimas</div>
-            <div class="texto-suave texto-sm">Conteo de tarimas de madera y plástica dañadas por callejón y bodega, con % de daño.</div>
-          </div>
-          <span aria-hidden="true" style="font-size:20px; color: var(--tinta-3); flex:none;">→</span>
-        </article>
-
-        <!-- Tarjeta Registro de Hisopado -->
-        <article
-          class="tarjeta tarjeta-hover"
-          data-formato-tarjeta
-          data-format-id="hisopado"
-          data-format-name="Registro de Hisopado"
-          data-format-new="hisopado/index.html"
-          data-format-history="hisopado/historial.html"
-          style="cursor: pointer; display: flex; align-items: center; gap: var(--e4);"
-        >
-          <span class="avatar" aria-hidden="true" style="background:var(--marino-900); color:#fff; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center;">
-            <svg class="icono" style="width: 24px; height: 24px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v5a3 3 0 0 1-3 3 3 3 0 0 1-3-3V3Z"/><path d="M12 11v10"/><path d="M9 21h6"/></svg>
-          </span>
-          <div style="flex: 1; min-width: 0;">
-            <div style="font-weight: 800; font-size: var(--txt-lg); color: var(--tinta);">Registro de Hisopado</div>
-            <div class="texto-suave texto-sm">Muestreo de superficies, resultados contra el límite y correcciones inmediatas por desviación.</div>
-          </div>
-          <span aria-hidden="true" style="font-size:20px; color: var(--tinta-3); flex:none;">→</span>
-        </article>
-
-        <!-- Tarjeta SIG-FO-116 -->
-        <article
-          class="tarjeta tarjeta-hover"
-          data-formato-tarjeta
-          data-format-id="sig-fo-116"
-          data-format-name="SIG-FO-116 · Auditoría de BPM"
-          data-format-new="sig-fo-116/index.html"
-          data-format-history="sig-fo-116/historial.html"
-          style="cursor: pointer; display: flex; align-items: center; gap: var(--e4);"
-        >
-          <span class="avatar" aria-hidden="true" style="background:var(--dorado-600); color:#241a05; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center;">
-            <svg class="icono" style="width: 24px; height: 24px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4"/><path d="M12 3l7 4v5c0 4.4-3 8.4-7 9-4-.6-7-4.6-7-9V7l7-4Z"/></svg>
-          </span>
-          <div style="flex: 1; min-width: 0;">
-            <div style="font-weight: 800; font-size: var(--txt-lg); color: var(--tinta);">SIG-FO-116 · Auditoría de BPM</div>
-            <div class="texto-suave texto-sm">Auditoría mensual de Buenas Prácticas de Manufactura, calidad, proceso y HACCP.</div>
-          </div>
-          <span aria-hidden="true" style="font-size:20px; color: var(--tinta-3); flex:none;">→</span>
-        </article>
-
-      </div>
-
-      <!--
-        Gestión SGI: acceso al OTRO sistema del sitio (la app de Reportes, en
-        la raíz), donde se validan y siguen los hallazgos. Arranca oculto y
-        solo se muestra a los roles de gestión (ver hub.js) — el inspector
-        levanta reportes desde el botón dentro del checklist, no desde aquí.
-        Son enlaces normales (no las tarjetas con modal de arriba) porque
-        salen de esta app a otra, y con ruta absoluta para que no dependan de
-        cómo el servidor deje la URL.
-      -->
-      <section id="seccion-gestion-sgi" class="oculto" style="margin-top: var(--e6, 24px);">
-        <div class="mb-4">
-          <h2 style="font-size: var(--txt-lg); font-weight: 800; color: var(--tinta); margin-bottom: var(--e1);">
-            Gestión SGI
-          </h2>
-          <p class="texto-suave texto-sm mb-0">
-            Seguimiento de los hallazgos reportados por los inspectores.
-          </p>
-        </div>
-
-        <div class="editor-lista" style="gap: var(--e4);">
-          <a
-            href="/admin/validacion.html"
-            class="tarjeta tarjeta-hover"
-            style="text-decoration: none; color: inherit; display: flex; align-items: center; gap: var(--e4);"
-          >
-            <span class="avatar" aria-hidden="true" style="background:var(--estado-alerta-ink); color:#fff; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center;">
-              <svg class="icono" style="width: 24px; height: 24px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4"/><path d="M12 3l7 4v5c0 4.4-3 8.4-7 9-4-.6-7-4.6-7-9V7l7-4Z"/></svg>
-            </span>
-            <div style="flex: 1; min-width: 0;">
-              <div style="font-weight: 800; font-size: var(--txt-lg); color: var(--tinta);">Validación de reportes</div>
-              <div class="texto-suave texto-sm">Revisar, corregir y clasificar los hallazgos pendientes de validar.</div>
-            </div>
-            <span aria-hidden="true" style="font-size:20px; color: var(--tinta-3); flex:none;">→</span>
-          </a>
-
-          <a
-            href="/admin/dashboard.html"
-            class="tarjeta tarjeta-hover"
-            style="text-decoration: none; color: inherit; display: flex; align-items: center; gap: var(--e4);"
-          >
-            <span class="avatar" aria-hidden="true" style="background:var(--marino-900); color:#fff; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center;">
-              <svg class="icono" style="width: 24px; height: 24px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
-            </span>
-            <div style="flex: 1; min-width: 0;">
-              <div style="font-weight: 800; font-size: var(--txt-lg); color: var(--tinta);">Indicadores y reportes</div>
-              <div class="texto-suave texto-sm">Tablero de indicadores, informes y catálogos del sistema de reportes.</div>
-            </div>
-            <span aria-hidden="true" style="font-size:20px; color: var(--tinta-3); flex:none;">→</span>
-          </a>
-        </div>
+    <main class="app-main app-main--ancho inicio">
+      <!-- Tocar un formato inicia un registro; "Historial" abre los anteriores.
+           Son enlaces normales: funcionan con teclado y en otra pestaña. -->
+      <section class="inicio__formatos" aria-labelledby="titulo-formatos">
+        <h1 id="titulo-formatos">Nuevo registro</h1>
+        <ul class="formatos">
+          <li class="formato">
+            <span class="formato__icono"><svg aria-hidden="true" class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg></span>
+            <a href="sig-fo-115/index.html" class="formato__nuevo">
+              <span class="formato__nombre">Cumplimiento de PPRs</span>
+              <span class="formato__codigo">SIG-FO-115</span>
+            </a>
+            <a href="sig-fo-115/inspecciones.html" class="formato__historial" aria-label="Historial de Cumplimiento de PPRs">Historial</a>
+          </li>
+          <li class="formato">
+            <span class="formato__icono"><svg aria-hidden="true" class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg></span>
+            <a href="sig-fo-101/index.html" class="formato__nuevo">
+              <span class="formato__nombre">Liberación de Imprentas</span>
+              <span class="formato__codigo">SIG-FO-101</span>
+            </a>
+            <a href="sig-fo-101/historial.html" class="formato__historial" aria-label="Historial de Liberación de Imprentas">Historial</a>
+          </li>
+          <li class="formato">
+            <span class="formato__icono"><svg aria-hidden="true" class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="14" height="12" rx="1"/><path d="M16 11h3l3 3v5h-6"/><circle cx="6.5" cy="19.5" r="1.8"/><circle cx="18" cy="19.5" r="1.8"/></svg></span>
+            <a href="inspeccion-furgon-3d/index.html" class="formato__nuevo">
+              <span class="formato__nombre">Liberación de Contenedores</span>
+              <span class="formato__codigo">LOG-FO-101</span>
+            </a>
+            <a href="verificacion-transporte/historial.html" class="formato__historial" aria-label="Historial de Liberación de Contenedores">Historial</a>
+          </li>
+          <li class="formato">
+            <span class="formato__icono"><svg aria-hidden="true" class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14l-1.5 9a4 4 0 0 1-4 3H10.5a4 4 0 0 1-4-3L5 3Z"/><path d="M12 15v6"/><path d="M8 21h8"/></svg></span>
+            <a href="vidrio-plastico/index.html" class="formato__nuevo">
+              <span class="formato__nombre">Vidrio y Plástico</span>
+              <span class="formato__codigo">SIG-FO-111 · Mensual</span>
+            </a>
+            <a href="vidrio-plastico/historial.html" class="formato__historial" aria-label="Historial de Vidrio y Plástico">Historial</a>
+          </li>
+          <li class="formato">
+            <span class="formato__icono"><svg aria-hidden="true" class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="4" rx="1"/><rect x="3" y="10" width="18" height="4" rx="1"/><path d="M5 14v6M12 14v6M19 14v6"/></svg></span>
+            <a href="sig-fo-118/index.html" class="formato__nuevo">
+              <span class="formato__nombre">Inspección de Tarimas</span>
+              <span class="formato__codigo">SIG-FO-118</span>
+            </a>
+            <a href="sig-fo-118/historial.html" class="formato__historial" aria-label="Historial de Inspección de Tarimas">Historial</a>
+          </li>
+          <li class="formato">
+            <span class="formato__icono"><svg aria-hidden="true" class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v5a3 3 0 0 1-3 3 3 3 0 0 1-3-3V3Z"/><path d="M12 11v10"/><path d="M9 21h6"/></svg></span>
+            <a href="hisopado/index.html" class="formato__nuevo">
+              <span class="formato__nombre">Registro de Hisopado</span>
+              <span class="formato__codigo">Muestreo de superficies</span>
+            </a>
+            <a href="hisopado/historial.html" class="formato__historial" aria-label="Historial de Registro de Hisopado">Historial</a>
+          </li>
+          <li class="formato">
+            <span class="formato__icono"><svg aria-hidden="true" class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4"/><path d="M12 3l7 4v5c0 4.4-3 8.4-7 9-4-.6-7-4.6-7-9V7l7-4Z"/></svg></span>
+            <a href="sig-fo-116/index.html" class="formato__nuevo">
+              <span class="formato__nombre">Auditoría de BPM</span>
+              <span class="formato__codigo">SIG-FO-116 · Mensual</span>
+            </a>
+            <a href="sig-fo-116/historial.html" class="formato__historial" aria-label="Historial de Auditoría de BPM">Historial</a>
+          </li>
+        </ul>
       </section>
 
-      <!--
-        Administración: cuentas de acceso a la aplicación. Estaba como una
-        pestaña dentro del panel de SIG-FO-115, pero no pertenece a ese
-        checklist. Igual que Gestión SGI, arranca oculto y solo se descubre
-        para admin/coordinador (ver hub.js).
-      -->
-      <section id="seccion-administracion" class="oculto" style="margin-top: var(--e6, 24px);">
-        <div class="mb-4">
-          <h2 style="font-size: var(--txt-lg); font-weight: 800; color: var(--tinta); margin-bottom: var(--e1);">
-            Administración
-          </h2>
-          <p class="texto-suave texto-sm mb-0">
-            Cuentas y accesos de las personas que usan la aplicación.
-          </p>
-        </div>
-
-        <div class="editor-lista" style="gap: var(--e4);">
-          <a
-            href="usuarios.html"
-            class="tarjeta tarjeta-hover"
-            style="text-decoration: none; color: inherit; display: flex; align-items: center; gap: var(--e4);"
-          >
-            <span class="avatar" aria-hidden="true" style="background:var(--marino-700); color:#fff; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center;">
-              <svg class="icono" style="width: 24px; height: 24px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-            </span>
-            <div style="flex: 1; min-width: 0;">
-              <div style="font-weight: 800; font-size: var(--txt-lg); color: var(--tinta);">Gestión de usuarios</div>
-              <div class="texto-suave texto-sm">Invitar personas, asignar su rol y activar o desactivar cuentas.</div>
-            </div>
-            <span aria-hidden="true" style="font-size:20px; color: var(--tinta-3); flex:none;">→</span>
-          </a>
-        </div>
+      <!-- Solo para admin y coordinador (ver hub.js). Los dos primeros salen a
+           la app de Reportes, en la raíz: por eso llevan ruta absoluta. El
+           inspector levanta reportes desde el checklist, no desde aquí. -->
+      <section class="inicio__gestion oculto" id="seccion-gestion" aria-labelledby="titulo-gestion">
+        <h2 id="titulo-gestion">Gestión</h2>
+        <ul class="gestion">
+            <li><a href="/admin/validacion.html" class="gestion__enlace"><svg aria-hidden="true" class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4"/><path d="M12 3l7 4v5c0 4.4-3 8.4-7 9-4-.6-7-4.6-7-9V7l7-4Z"/></svg><span><strong>Validar reportes</strong><small>Hallazgos por revisar y clasificar</small></span></a></li>
+            <li><a href="/admin/dashboard.html" class="gestion__enlace"><svg aria-hidden="true" class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><span><strong>Indicadores</strong><small>Tablero, informes y catálogos</small></span></a></li>
+            <li><a href="usuarios.html" class="gestion__enlace"><svg aria-hidden="true" class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span><strong>Usuarios</strong><small>Cuentas, roles y accesos</small></span></a></li>
+        </ul>
       </section>
     </main>
 
@@ -301,36 +138,15 @@
       </a>
       <a href="sig-fo-101/historial.html" class="nav-inferior__item">
         <svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-        Liberaciones
+        Imprentas
       </a>
       <a href="verificacion-transporte/historial.html" class="nav-inferior__item">
         <svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13" rx="2"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
-        Transporte
+        Contenedores
       </a>
     </nav>
   </div>
 
-  <!-- Modal Unificado de Acción por Formato -->
-  <div id="modal-accion-formato" class="modal-fondo oculto">
-    <div class="modal-caja" style="max-width: 500px;">
-      <div class="modal-caja__cabecera">
-        <h3 id="modal-formato-titulo" style="margin:0;">Opciones del Formato</h3>
-        <button type="button" id="btn-cerrar-modal-accion" class="btn btn-icono btn-secundario">✕</button>
-      </div>
-
-      <p class="texto-suave texto-sm mb-3">Elige la acción que deseas realizar:</p>
-
-      <div class="grupo-botones mb-4" style="flex-direction: column; gap: var(--e2);">
-        <a id="btn-modal-nuevo" href="#" class="btn btn-dorado" style="text-align: center; justify-content: center;">
-          + Nuevo Registro
-        </a>
-        <a id="btn-modal-historial-completo" href="#" class="btn btn-secundario" style="text-align: center; justify-content: center;">
-          Ver Inspecciones Previas (Historial Completo)
-        </a>
-      </div>
-    </div>
-  </div>
-
-  <script type="module" src="/hub/js/hub.js"></script>
+  <script type="module" src="/hub/js/hub.js?v=20261223_01"></script>
 </body>
 </html>

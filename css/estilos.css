@@ -5218,3 +5218,64 @@ body.tema-sig-fo-101 .detalle .badge-corregido { background: var(--x-alerta-suav
 :root[data-theme="dark"] body.tema-hub .leyenda-resultados .valor-resultado--conforme { color: #04160c; }
 :root[data-theme="dark"] body.tema-hub .tabla-papel .valor-resultado--fuera,
 :root[data-theme="dark"] body.tema-hub .leyenda-resultados .valor-resultado--fuera { color: #1d0805; }
+
+/* ============================================================================
+   Inicio del hub (hub/index.html)
+   ----------------------------------------------------------------------------
+   Cada formato es un renglón: tocarlo inicia un registro (.formato__nuevo
+   cubre todo el renglón) y "Historial" va aparte. En el celular deben caber
+   los siete formatos sin deslizar; en computadora, todo en una pantalla.
+   ============================================================================ */
+body.tema-hub .inicio { padding-top: 12px; }
+body.tema-hub .inicio :is(h1, h2) { margin: 0 0 8px; font-family: inherit; font-size: 15px; font-weight: 800; letter-spacing: normal; line-height: 1.3; color: var(--tinta-2); }
+body.tema-hub .inicio ul { list-style: none; margin: 0; padding: 0; }
+body.tema-hub .inicio__gestion { margin-top: 24px; }
+body.tema-hub .perfil-menu__disparador { width: 44px; height: 44px; }
+
+body.tema-hub .formatos,
+body.tema-hub .gestion { background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--r-lg); overflow: hidden; }
+body.tema-hub .formato { position: relative; display: flex; align-items: center; gap: 10px; min-height: 62px; padding: 4px 4px 4px 12px; }
+body.tema-hub .formato + .formato,
+body.tema-hub .gestion li + li { border-top: 1px solid var(--borde); }
+body.tema-hub .formato__icono { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--marino-100); color: var(--marino-700); }
+body.tema-hub .formato__icono svg { width: 22px; height: 22px; }
+body.tema-hub .formato__nuevo { flex: 1; min-width: 0; color: var(--tinta); text-decoration: none; line-height: 1.3; }
+body.tema-hub .formato__nuevo::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+body.tema-hub .formato__nuevo:focus-visible { outline: none; }
+body.tema-hub .formato__nuevo:focus-visible::after { outline: 3px solid var(--marino-500); outline-offset: -3px; }
+body.tema-hub .formato__nombre { display: block; font-size: 15px; font-weight: 700; }
+body.tema-hub .formato__codigo { display: block; font-size: 13px; color: var(--tinta-2); }
+body.tema-hub .formato__historial {
+  position: relative; z-index: 1; display: inline-flex; align-items: center; flex: none; min-height: 44px; padding: 0 10px;
+  border-radius: var(--r-md); color: var(--marino-700); font-size: 14px; font-weight: 700; text-decoration: none;
+}
+body.tema-hub .formato__historial:focus-visible { outline: 3px solid var(--marino-500); outline-offset: -3px; }
+body.tema-hub .formato:active { background: var(--marino-100); }
+
+body.tema-hub .gestion__enlace { display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 8px 14px; color: var(--tinta); text-decoration: none; line-height: 1.3; }
+body.tema-hub .gestion__enlace svg { flex: none; width: 22px; height: 22px; color: var(--marino-700); }
+body.tema-hub .gestion__enlace :is(strong, small) { display: block; }
+body.tema-hub .gestion__enlace strong { font-size: 15px; font-weight: 700; }
+body.tema-hub .gestion__enlace small { font-size: 13px; color: var(--tinta-2); }
+body.tema-hub .gestion__enlace:focus-visible { outline: 3px solid var(--marino-500); outline-offset: -3px; }
+
+@media (hover: hover) {
+  body.tema-hub .formato:hover,
+  body.tema-hub .gestion__enlace:hover { background: var(--x-marino-050); }
+  body.tema-hub .formato__historial:hover { background: var(--marino-100); }
+}
+
+@media (min-width: 640px) {
+  body.tema-hub .inicio { padding-top: 24px; }
+  body.tema-hub .formatos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; background: none; border: 0; border-radius: 0; overflow: visible; }
+  body.tema-hub .formato { min-height: 92px; padding: 12px 10px 12px 16px; gap: 16px; background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--r-lg); }
+  body.tema-hub .formato__icono { width: 48px; height: 48px; }
+  body.tema-hub .formato__icono svg { width: 26px; height: 26px; }
+  body.tema-hub .formato__nombre { font-size: 17px; }
+  body.tema-hub .formato:hover { border-color: var(--marino-500); }
+}
+@media (min-width: 1000px) {
+  body.tema-hub .inicio { display: flex; align-items: flex-start; gap: 28px; max-width: 1240px; }
+  body.tema-hub .inicio__formatos { flex: 1; min-width: 0; }
+  body.tema-hub .inicio__gestion { flex: 0 0 310px; margin-top: 0; }
+}

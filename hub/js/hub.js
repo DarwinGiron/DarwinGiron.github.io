@@ -15,15 +15,7 @@ const perfilMenu = document.getElementById("perfil-menu");
 const perfilMenuPanel = document.getElementById("perfil-menu-panel");
 const perfilMenuNombre = document.getElementById("perfil-menu-nombre");
 
-const seccionGestionSgi = document.getElementById("seccion-gestion-sgi");
-const seccionAdministracion = document.getElementById("seccion-administracion");
-
-const modalAccion = document.getElementById("modal-accion-formato");
-const modalTitulo = document.getElementById("modal-formato-titulo");
-const btnCerrarModalAccion = document.getElementById("btn-cerrar-modal-accion");
-
-const btnModalNuevo = document.getElementById("btn-modal-nuevo");
-const btnModalHistorial = document.getElementById("btn-modal-historial-completo");
+const seccionGestion = document.getElementById("seccion-gestion");
 
 protegerPagina({}, ({ user, perfil }) => {
   const nombreVisible = perfil.nombre || user.email;
@@ -35,21 +27,10 @@ protegerPagina({}, ({ user, perfil }) => {
     linkAdminSuperior.classList.add("oculto");
   }
 
-  // El bloque "Gestión SGI" (validación de hallazgos e indicadores, que
-  // viven en la app de Reportes) arranca oculto en el HTML y solo se
-  // descubre para admin/coordinador: el inspector no valida nada, él
+  // Validación, indicadores y usuarios arrancan ocultos en el HTML y solo se
+  // descubren para admin/coordinador: el inspector no valida nada, él
   // levanta reportes desde el botón dentro del checklist.
-  if (esRolDeGestion(perfil.rol) && seccionGestionSgi) {
-    seccionGestionSgi.classList.remove("oculto");
-  }
-
-  // "Administración" (gestión de usuarios) sigue el mismo criterio: solo los
-  // roles de gestión administran cuentas.
-  if (esRolDeGestion(perfil.rol) && seccionAdministracion) {
-    seccionAdministracion.classList.remove("oculto");
-  }
-
-  inicializarTarjetas();
+  seccionGestion.classList.toggle("oculto", !esRolDeGestion(perfil.rol));
 });
 
 btnSalir.addEventListener("click", () => cerrarSesion());
@@ -59,41 +40,19 @@ btnSalir.addEventListener("click", () => cerrarSesion());
    viven adentro, en vez de sueltos en la cabecera.
    --------------------------------------------------------- */
 
-avatarUsuario.addEventListener("click", (evento) => {
-  evento.stopPropagation();
-  const abierto = !perfilMenuPanel.classList.toggle("oculto");
+function mostrarMenu(abierto) {
+  perfilMenuPanel.classList.toggle("oculto", !abierto);
   avatarUsuario.setAttribute("aria-expanded", String(abierto));
-});
+}
+
+avatarUsuario.addEventListener("click", () => mostrarMenu(perfilMenuPanel.classList.contains("oculto")));
 
 document.addEventListener("click", (evento) => {
-  if (!perfilMenu.contains(evento.target)) {
-    perfilMenuPanel.classList.add("oculto");
-    avatarUsuario.setAttribute("aria-expanded", "false");
-  }
+  if (!perfilMenu.contains(evento.target)) mostrarMenu(false);
 });
 
-function cerrarModal() {
-  modalAccion.classList.add("oculto");
-}
-
-btnCerrarModalAccion.addEventListener("click", cerrarModal);
-modalAccion.addEventListener("click", (e) => {
-  if (e.target === modalAccion) cerrarModal();
+document.addEventListener("keydown", (evento) => {
+  if (evento.key !== "Escape" || perfilMenuPanel.classList.contains("oculto")) return;
+  mostrarMenu(false);
+  avatarUsuario.focus();
 });
-
-function inicializarTarjetas() {
-  document.querySelectorAll("[data-formato-tarjeta]").forEach((tarjeta) => {
-    tarjeta.addEventListener("click", (e) => {
-      e.preventDefault();
-      const formatName = tarjeta.dataset.formatName;
-      const formatNew = tarjeta.dataset.formatNew;
-      const formatHistory = tarjeta.dataset.formatHistory;
-
-      modalTitulo.textContent = formatName;
-      btnModalNuevo.href = formatNew;
-      btnModalHistorial.href = formatHistory;
-
-      modalAccion.classList.remove("oculto");
-    });
-  });
-}
