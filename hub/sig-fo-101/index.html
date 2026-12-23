@@ -2,6 +2,10 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
+  <script>
+    // Enlaces viejos del detalle quedaron como /hub/sig-fo-101/?ver=<id>: van al historial.
+    if (/[?&]ver=/.test(location.search)) location.replace("/hub/sig-fo-101/historial.html" + location.search);
+  </script>
   <script src="/js/tema-horario.js"></script>
   <base href="/hub/sig-fo-101/" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />

@@ -82,14 +82,55 @@ protegerPagina(async ({ user, perfil }) => {
     console.error("No se pudo cargar la configuración de SIG-FO-101:", error);
   }
 
-  filtroMes.value = mesActualISO();
+  // Con ?ver= (enlace directo o página recargada) se carga el mes de ESE
+  // registro, que puede no ser el actual.
+  const idVer = idEnUrl();
+  filtroMes.value = (idVer && (await mesDelRegistro(idVer))) || mesActualISO();
   await cargarMes();
 
-  const idVer = new URLSearchParams(window.location.search).get("ver");
-  if (idVer && estado.registrosDelMes.some((r) => r.id === idVer)) abrirDetalle(idVer);
+  if (idVer && idVer === idEnUrl()) mostrarSegunUrl();
 });
 
 btnSalir.addEventListener("click", () => cerrarSesion());
+
+/* ---------------------------------------------------------
+   Dirección de la página: historial.html (lista) o
+   historial.html?ver=<id> (detalle)
+   --------------------------------------------------------- */
+
+function idEnUrl() {
+  return new URLSearchParams(window.location.search).get("ver");
+}
+
+/** Mes (YYYY-MM) de un registro, leyendo solo ese documento; null si no está. */
+async function mesDelRegistro(id) {
+  try {
+    const snap = await db.collection("liberaciones").doc(id).get();
+    return snap.exists ? String(snap.data().fecha || "").slice(0, 7) || null : null;
+  } catch (error) {
+    console.warn("No se pudo leer el registro del enlace:", error);
+    return null;
+  }
+}
+
+/** Deja en pantalla lo que dice la dirección (al cargar, y con Atrás/Adelante). */
+function mostrarSegunUrl() {
+  const id = idEnUrl();
+  if (id && estado.registrosDelMes.some((r) => r.id === id)) {
+    abrirDetalle(id);
+    return;
+  }
+  if (id) {
+    mostrarToast("Ese registro no está en la lista cargada o ya fue eliminado.", "error");
+    history.replaceState(null, "", "historial.html");
+  }
+  if (estado.detalleId) cerrarDetalle();
+}
+
+window.addEventListener("popstate", () => {
+  if (!modalEditar.classList.contains("oculto")) cerrarModalEditar();
+  mostrarSegunUrl();
+});
 
 function poblarFiltroMaquina() {
   estado.maquinas.forEach((maquina) => {
@@ -396,7 +437,9 @@ function abrirDetalle(id) {
   const btnEliminarDetalle = document.getElementById("btn-eliminar-detalle");
   if (btnEliminarDetalle) btnEliminarDetalle.addEventListener("click", () => eliminarRegistro(id));
 
-  history.pushState(null, "", `?ver=${id}`);
+  // Con el nombre del archivo: la página usa <base>, y un "?ver=" suelto se
+  // resuelve contra /hub/sig-fo-101/, que es la pantalla de captura.
+  if (idEnUrl() !== id) history.pushState(null, "", `historial.html?ver=${encodeURIComponent(id)}`);
 }
 
 function cerrarDetalle() {
@@ -404,7 +447,7 @@ function cerrarDetalle() {
   vistaDetalle.classList.add("oculto");
   vistaLista.classList.remove("oculto");
   window.scrollTo(0, scrollLista);
-  history.pushState(null, "", "historial.html");
+  if (idEnUrl()) history.pushState(null, "", "historial.html");
 }
 
 btnVolverDetalle.addEventListener("click", cerrarDetalle);
